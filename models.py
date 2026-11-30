@@ -124,6 +124,10 @@ class Workout(db.Model):
         return self.finished_at is None
 
     @property
+    def duration(self):
+        return (self.finished_at or datetime.utcnow()) - self.started_at
+
+    @property
     def set_count(self) -> int:
         return sum(len(we.sets) for we in self.exercises)
 

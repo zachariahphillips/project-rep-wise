@@ -20,6 +20,23 @@
       const meta = document.querySelector('meta[name="csrf-token"]');
       if (meta) event.detail.headers['X-CSRFToken'] = meta.content;
     });
+
+    // Times are stored in UTC; the server renders a UTC fallback and this
+    // rewrites <time data-local="date|time"> in the device's timezone.
+    function localizeTimes(root) {
+      root.querySelectorAll('time[data-local]').forEach((el) => {
+        const d = new Date(el.getAttribute('datetime'));
+        if (isNaN(d)) return;
+        el.textContent = el.dataset.local === 'time'
+          ? d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+          : d.toLocaleDateString(undefined, {
+              weekday: 'short', month: 'short', day: 'numeric',
+              year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+            });
+      });
+    }
+    document.addEventListener('DOMContentLoaded', () => localizeTimes(document));
+    document.addEventListener('htmx:load', (event) => localizeTimes(event.detail.elt));
   </script>
 </head>
 <body class="min-h-screen bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100">
@@ -65,6 +82,8 @@
     {% set tabs = [
       ("today", "Today", ["today", "workout_active", "workout_add"],
        "M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5"),
+      ("history_list", "History", ["history_list", "history_detail"],
+       "M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"),
       ("exercises_list", "Exercises", ["exercises_list", "exercise_detail"],
        "M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"),
     ] %}

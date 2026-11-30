@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}History · RepWise{% endblock %}
+
+{% block content %}
+<section>
+  <h1 class="text-2xl font-semibold tracking-tight">History</h1>
+
+  {% if workouts %}
+    <ul class="mt-6 space-y-3">
+      {% for w in workouts %}
+        {% set n_ex = w.exercises | length %}
+        {% set n_sets = w.set_count %}
+        <li id="history-workout-{{ w.id }}">
+          <a href="{{ url_for('history_detail', workout_id=w.id) }}"
+             class="block rounded-2xl border border-stone-200 bg-white p-4 transition active:bg-stone-100 dark:border-stone-800 dark:bg-stone-900 dark:active:bg-stone-800">
+            <div class="flex items-baseline justify-between gap-3">
+              <time datetime="{{ w.started_at.isoformat() }}Z" data-local="date"
+                    class="font-semibold">{{ w.started_at | day_label }}</time>
+              <span class="shrink-0 text-sm text-stone-500 dark:text-stone-400">{{ w.duration | duration }}</span>
+            </div>
+            <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
+              {{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }} · {{ n_sets }} set{{ "" if n_sets == 1 else "s" }}
+            </p>
+            <p class="mt-1 truncate text-sm">{{ w.exercises | map(attribute='exercise.name') | join(', ') }}</p>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+
+    {% if page > 1 or has_more %}
+      <nav aria-label="History pages" class="mt-6 flex justify-between gap-3">
+        {% if page > 1 %}
+          <a href="{{ url_for('history_list', page=page - 1) }}"
+             class="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950">Newer</a>
+        {% else %}<span></span>{% endif %}
+        {% if has_more %}
+          <a href="{{ url_for('history_list', page=page + 1) }}"
+             class="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950">Older workouts</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="mt-6 rounded-2xl border border-dashed border-stone-300 bg-white px-5 py-8 text-center dark:border-stone-700 dark:bg-stone-900">
+      <p class="font-medium">No finished workouts yet</p>
+      <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
+        {% if page > 1 %}There are no older workouts.{% else %}Finish one from <a href="{{ url_for('today') }}" class="font-medium text-indigo-700 underline dark:text-indigo-300">Today</a> and it'll show up here.{% endif %}
+      </p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

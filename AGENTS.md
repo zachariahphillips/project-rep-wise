@@ -54,7 +54,8 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `templates/_macros.html` | Shared form-field and button macros. |
 | `templates/_exercise_list.html` | htmx swap target for exercise search; with `pick_action` set, rows become add-to-workout buttons. |
 | `templates/workout.html` | Active workout screen; `workout_add.html` is its exercise picker. |
-| `templates/_workout_exercises.html`, `_workout_exercise.html`, `_set_row.html` | Swap targets for the workout screen: whole list (remove exercise), one card (add / delete set), one row (rejected edit). All workout requests share `hx-sync="#workout-exercises:queue all"`. |
+| `templates/_workout_exercises.html`, `_workout_exercise.html`, `_set_row.html` | Swap targets for the workout screen and history detail: whole list (remove exercise), one card (add / delete set), one row (rejected edit). `workout.is_open` picks `/workouts/…` vs `/history/…` routes. All requests share `hx-sync="#workout-exercises:queue all"`. |
+| `templates/history.html`, `history_detail.html` | Past workouts. Times are UTC in the DB; use `<time datetime="…Z" data-local="date\|time">` and `base.html` rewrites them to local time. |
 | `templates/` | Jinja. `_partial.html` files will be htmx swap targets. |
 | `assets/css/app.css` | Tailwind entry; compiled to `static/css/app.css` (committed). |
 | `tests/conftest.py` | CSRF-aware `Client` wrapper, per-test SQLite file. |

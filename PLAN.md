@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 1C2, 2026-11-30):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. 291 pytest tests green. Next is Phase 1C3 (history).
+**Current status (Phase 1C3, 2026-11-30):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. 343 pytest tests green. Next is Phase 1D (exercise filters).
 
 ---
 
@@ -153,11 +153,20 @@ Shipped:
 - Remove exercise uses `hx-confirm`; nested set / exercise ids are checked against the workout in the URL, so mixing your workout id with someone else's set id is a 404
 - `tests/test_phase_1c2.py` — 62 cases. Visual check at 390×844: picker search, typed weight/reps saving across fields, done-tick tint, prefilled second set, error and recovery, finish flash
 
-##### 1C3 — History (1 sitting)
+##### 1C3 — History (1 sitting) — DONE 2026-11-30
 - `/history`: finished workouts, newest first, with date, duration, and exercise / set counts
 - `/history/<id>`: every exercise and set; edit or delete a set after the fact
 - Delete a whole past workout (with confirm)
 - Strict per-user isolation: other users' workouts 404
+
+Shipped:
+- History tab (Today · History · Exercises). The list pages 20 at a time and shows each workout's exercise names
+- Dates and times render in the device's timezone: the server emits a UTC fallback inside `<time datetime="…Z" data-local="date|time">`, and a small script in `base.html` rewrites it (also on `htmx:load`)
+- The detail page reuses the 1C2 cards and rows. `workout.is_open` picks the routes (`/workouts/…` vs `/history/…`) and hides "+ Add set", "Remove", and "+ Add exercise" for finished workouts
+- **A past set must stay logged**: blanking its reps, or the weight on a plate-loaded exercise, is refused ("Enter reps, or delete the set."). History edits leave `logged_at` alone
+- Deleting a past set asks first. An exercise's last set removes the exercise; the workout's last set deletes the workout (`HX-Redirect` to `/history`), so history never holds an empty workout
+- Set saving is one `_save_set()` helper shared by both screens
+- `tests/test_phase_1c3.py` — 52 cases. Visual check at 390×844: list, detail with local time (7:02 AM from 15:02 UTC), edit saved, blank-weight refusal. The browser check skipped the delete flows (covered by tests)
 
 #### 1D — Exercise filters (1 sitting)
 - Tap-to-filter chips for equipment and muscle group on `/exercises` and in the picker

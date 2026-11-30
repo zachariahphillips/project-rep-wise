@@ -18,6 +18,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, url_f
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import event, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import exercise_vocab
@@ -30,9 +31,10 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "1C2"
+APP_PHASE = "1C3"
 
 EXERCISE_SEARCH_MAX_LENGTH = 80
+HISTORY_PAGE_SIZE = 20
 WEIGHT_MAX = 2000
 REPS_MAX = 999
 
@@ -137,6 +139,8 @@ def create_app() -> Flask:
 
     app.jinja_env.filters["tag_label"] = exercise_vocab.label
     app.jinja_env.filters["relative_time"] = _relative_time
+    app.jinja_env.filters["duration"] = _format_duration
+    app.jinja_env.filters["day_label"] = _day_label
     app.jinja_env.globals["difficulty_labels"] = exercise_vocab.DIFFICULTY_LABELS
 
     _register_routes(app)
@@ -241,6 +245,74 @@ def _is_htmx() -> bool:
 def _workout_url(workout: Workout, we: WorkoutExercise = None) -> str:
     anchor = f"workout-exercise-{we.id}" if we is not None else None
     return url_for("workout_active", workout_id=workout.id, _anchor=anchor)
+
+
+def _get_finished_workout_or_404(workout_id: int) -> Workout:
+    workout = db.session.get(Workout, workout_id)
+    if workout is None or workout.user_id != current_user.id or workout.is_open:
+        abort(404)
+    return workout
+
+
+def _history_url(workout: Workout, we: WorkoutExercise = None) -> str:
+    anchor = f"workout-exercise-{we.id}" if we is not None else None
+    return url_for("history_detail", workout_id=workout.id, _anchor=anchor)
+
+
+def _save_set(workout: Workout, s: WorkoutSet):
+    """Shared by the active workout and history. A finished workout's sets
+    must stay logged, since finishing already dropped the blank ones."""
+    we = s.workout_exercise
+    weight, weight_error = _parse_weight(request.form.get("weight"))
+    reps, reps_error = _parse_reps(request.form.get("reps"))
+    error = weight_error or reps_error
+    if not error and not workout.is_open:
+        if not reps:
+            error = "Enter reps, or delete the set."
+        elif weight is None and not we.exercise.weight_is_optional:
+            error = "Enter a weight, or delete the set."
+    back_url = (_workout_url if workout.is_open else _history_url)(workout, we)
+    if error:
+        if _is_htmx():
+            return render_template(
+                "_set_row.html", workout=workout, we=we, s=s,
+                number=we.sets.index(s) + 1, error=error,
+                typed={"weight": request.form.get("weight", ""),
+                       "reps": request.form.get("reps", "")},
+            )
+        flash(error, "error")
+        return redirect(back_url)
+    s.weight, s.reps = weight, reps
+    s.completed = bool(request.form.get("completed"))
+    if workout.is_open:
+        s.logged_at = datetime.utcnow()
+    db.session.commit()
+    if _is_htmx():
+        if request.form.get("had_error"):
+            return render_template("_set_row.html", workout=workout, we=we, s=s,
+                                   number=we.sets.index(s) + 1)
+        # No swap on success, so a reply landing mid-typing can't
+        # overwrite the next field.
+        return "", 204
+    return redirect(back_url)
+
+
+def _format_duration(delta) -> str:
+    minutes = int(delta.total_seconds() // 60)
+    if minutes < 1:
+        return "under 1 min"
+    hours, minutes = divmod(minutes, 60)
+    if not hours:
+        return f"{minutes} min"
+    return f"{hours} hr {minutes} min" if minutes else f"{hours} hr"
+
+
+def _day_label(when: datetime, now: datetime = None) -> str:
+    """UTC fallback for <time data-local>, which the browser rewrites in
+    local time."""
+    now = now or datetime.utcnow()
+    label = f"{when:%a, %b} {when.day}"
+    return label if when.year == now.year else f"{label}, {when.year}"
 
 
 def _visible_exercises_query():
@@ -470,34 +542,7 @@ def _register_routes(app: Flask) -> None:
     @login_required
     def set_update(workout_id: int, set_id: int):
         workout = _get_open_workout_or_404(workout_id)
-        s = _get_set_or_404(workout, set_id)
-        weight, weight_error = _parse_weight(request.form.get("weight"))
-        reps, reps_error = _parse_reps(request.form.get("reps"))
-        error = weight_error or reps_error
-        if error:
-            if _is_htmx():
-                we = s.workout_exercise
-                return render_template(
-                    "_set_row.html", workout=workout, we=we, s=s,
-                    number=we.sets.index(s) + 1, error=error,
-                    typed={"weight": request.form.get("weight", ""),
-                           "reps": request.form.get("reps", "")},
-                )
-            flash(error, "error")
-            return redirect(_workout_url(workout, s.workout_exercise))
-        s.weight, s.reps = weight, reps
-        s.completed = bool(request.form.get("completed"))
-        s.logged_at = datetime.utcnow()
-        db.session.commit()
-        if _is_htmx():
-            if request.form.get("had_error"):
-                we = s.workout_exercise
-                return render_template("_set_row.html", workout=workout, we=we, s=s,
-                                       number=we.sets.index(s) + 1)
-            # No swap on success, so a reply landing mid-typing can't
-            # overwrite the next field.
-            return "", 204
-        return redirect(_workout_url(workout, s.workout_exercise))
+        return _save_set(workout, _get_set_or_404(workout, set_id))
 
     @app.route("/workouts/<int:workout_id>/sets/<int:set_id>/delete", methods=["POST"])
     @login_required
@@ -510,6 +555,71 @@ def _register_routes(app: Flask) -> None:
         if _is_htmx():
             return render_template("_workout_exercise.html", workout=workout, we=we)
         return redirect(_workout_url(workout, we))
+
+    # --- History ------------------------------------------------------------
+
+    @app.route("/history")
+    @login_required
+    def history_list():
+        page = max(request.args.get("page", 1, type=int), 1)
+        rows = (Workout.query
+                .filter(Workout.user_id == current_user.id,
+                        Workout.finished_at.isnot(None))
+                .order_by(Workout.started_at.desc(), Workout.id.desc())
+                .options(selectinload(Workout.exercises)
+                         .selectinload(WorkoutExercise.sets),
+                         selectinload(Workout.exercises)
+                         .joinedload(WorkoutExercise.exercise))
+                .offset((page - 1) * HISTORY_PAGE_SIZE)
+                .limit(HISTORY_PAGE_SIZE + 1)
+                .all())
+        return render_template("history.html", workouts=rows[:HISTORY_PAGE_SIZE],
+                               page=page, has_more=len(rows) > HISTORY_PAGE_SIZE)
+
+    @app.route("/history/<int:workout_id>")
+    @login_required
+    def history_detail(workout_id: int):
+        return render_template("history_detail.html",
+                               workout=_get_finished_workout_or_404(workout_id))
+
+    @app.route("/history/<int:workout_id>/delete", methods=["POST"])
+    @login_required
+    def history_delete(workout_id: int):
+        db.session.delete(_get_finished_workout_or_404(workout_id))
+        db.session.commit()
+        flash("Workout deleted.", "info")
+        return redirect(url_for("history_list"))
+
+    @app.route("/history/<int:workout_id>/sets/<int:set_id>", methods=["POST"])
+    @login_required
+    def history_set_update(workout_id: int, set_id: int):
+        workout = _get_finished_workout_or_404(workout_id)
+        return _save_set(workout, _get_set_or_404(workout, set_id))
+
+    @app.route("/history/<int:workout_id>/sets/<int:set_id>/delete", methods=["POST"])
+    @login_required
+    def history_set_delete(workout_id: int, set_id: int):
+        workout = _get_finished_workout_or_404(workout_id)
+        s = _get_set_or_404(workout, set_id)
+        we = s.workout_exercise
+        we.sets.remove(s)
+        exercise_removed = not we.sets
+        if exercise_removed:
+            workout.exercises.remove(we)
+        if not workout.exercises:
+            # History never keeps an empty workout.
+            db.session.delete(workout)
+            db.session.commit()
+            flash("That was the last set, so the workout was deleted.", "info")
+            if _is_htmx():
+                return "", 200, {"HX-Redirect": url_for("history_list")}
+            return redirect(url_for("history_list"))
+        db.session.commit()
+        if _is_htmx():
+            if exercise_removed:
+                return ""
+            return render_template("_workout_exercise.html", workout=workout, we=we)
+        return redirect(_history_url(workout, None if exercise_removed else we))
 
     @app.route("/exercises")
     @login_required

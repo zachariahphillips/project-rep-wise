@@ -3,8 +3,9 @@
    keep stable ids so htmx restores focus across that swap. `novalidate`
    because htmx silently skips a request when browser validation fails;
    the server's message is the one the user should see. #}
-{% set update_url = url_for('set_update', workout_id=workout.id, set_id=s.id) %}
-{% set delete_url = url_for('set_delete', workout_id=workout.id, set_id=s.id) %}
+{% set ep = "" if workout.is_open else "history_" %}
+{% set update_url = url_for(ep ~ 'set_update', workout_id=workout.id, set_id=s.id) %}
+{% set delete_url = url_for(ep ~ 'set_delete', workout_id=workout.id, set_id=s.id) %}
 {% set weight_value = typed.weight if typed is defined else ("%g" | format(s.weight) if s.weight is not none else "") %}
 {% set reps_value = typed.reps if typed is defined else (s.reps if s.reps is not none else "") %}
 {% set input_class = "h-12 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-2 text-center text-lg font-medium text-stone-900 placeholder:text-stone-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:focus:ring-indigo-900" %}
@@ -38,6 +39,7 @@
   <button type="submit" formaction="{{ delete_url }}"
           hx-post="{{ delete_url }}" hx-target="#workout-exercise-{{ we.id }}" hx-swap="outerHTML"
           hx-sync="#workout-exercises:queue all"
+          {% if not workout.is_open %}hx-confirm="Delete set {{ number }} of {{ we.exercise.name }}?"{% endif %}
           aria-label="Delete set {{ number }}"
           class="flex h-11 w-11 items-center justify-center rounded-xl text-stone-400 hover:bg-stone-100 hover:text-red-600 dark:hover:bg-stone-800">
     <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">

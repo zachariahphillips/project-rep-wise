@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Workout · History · RepWise{% endblock %}
+
+{% block content %}
+<section>
+  <a href="{{ url_for('history_list') }}"
+     class="-ml-3 inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800">
+    ‹ History
+  </a>
+  {% set n_ex = workout.exercises | length %}
+  {% set n_sets = workout.set_count %}
+  <h1 class="mt-1 text-2xl font-semibold tracking-tight">
+    <time datetime="{{ workout.started_at.isoformat() }}Z" data-local="date">{{ workout.started_at | day_label }}</time>
+  </h1>
+  <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
+    <time datetime="{{ workout.started_at.isoformat() }}Z" data-local="time">{{ workout.started_at.strftime("%H:%M") }} UTC</time>
+    · {{ workout.duration | duration }}
+    · {{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }}
+    · {{ n_sets }} set{{ "" if n_sets == 1 else "s" }}
+  </p>
+
+  {% include "_workout_exercises.html" %}
+
+  <form action="{{ url_for('history_delete', workout_id=workout.id) }}" method="post" class="mt-8"
+        onsubmit="return confirm('Delete this workout and all its sets? This can\'t be undone.');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <button type="submit"
+            class="inline-flex h-12 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 text-base font-semibold text-red-700 transition hover:bg-red-50 active:scale-[0.98] dark:border-red-900 dark:bg-stone-900 dark:text-red-400 dark:hover:bg-red-950">
+      Delete workout
+    </button>
+  </form>
+</section>
+{% endblock %}
