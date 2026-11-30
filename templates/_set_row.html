@@ -1,0 +1,53 @@
+{# One set. Saves on change and gets a 204 back, so it's only re-rendered
+   (with `error` and the `typed` values) when the input was rejected. Inputs
+   keep stable ids so htmx restores focus across that swap. `novalidate`
+   because htmx silently skips a request when browser validation fails;
+   the server's message is the one the user should see. #}
+{% set update_url = url_for('set_update', workout_id=workout.id, set_id=s.id) %}
+{% set delete_url = url_for('set_delete', workout_id=workout.id, set_id=s.id) %}
+{% set weight_value = typed.weight if typed is defined else ("%g" | format(s.weight) if s.weight is not none else "") %}
+{% set reps_value = typed.reps if typed is defined else (s.reps if s.reps is not none else "") %}
+{% set input_class = "h-12 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-2 text-center text-lg font-medium text-stone-900 placeholder:text-stone-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:focus:ring-indigo-900" %}
+<form id="set-{{ s.id }}" method="post" action="{{ update_url }}" novalidate
+      hx-post="{{ update_url }}" hx-trigger="change, submit"
+      hx-target="this" hx-swap="outerHTML"
+      hx-sync="#workout-exercises:queue all"
+      class="relative m-0 grid grid-cols-[2rem_1fr_1fr_3rem_2.75rem] items-center gap-2 rounded-xl px-1 py-1 transition has-[:checked]:bg-emerald-50 dark:has-[:checked]:bg-emerald-950/40">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+  {# First submit button, so Enter saves rather than deletes. #}
+  <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Save set {{ number }}</button>
+
+  <span class="text-center text-sm font-semibold text-stone-500 dark:text-stone-400">{{ number }}</span>
+  <input id="set-{{ s.id }}-weight" name="weight" type="text" inputmode="decimal"
+         autocomplete="off" value="{{ weight_value }}"
+         placeholder="{{ 'BW' if we.exercise.weight_is_optional else '–' }}"
+         aria-label="Set {{ number }} weight in {{ s.unit }}"
+         class="{{ input_class }}" />
+  <input id="set-{{ s.id }}-reps" name="reps" type="text" inputmode="numeric"
+         autocomplete="off" value="{{ reps_value }}" placeholder="–"
+         aria-label="Set {{ number }} reps"
+         class="{{ input_class }}" />
+  <label class="flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl border border-stone-300 text-stone-300 transition has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-600 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-300 dark:border-stone-700 dark:text-stone-600">
+    <input id="set-{{ s.id }}-done" type="checkbox" name="completed" value="y" class="sr-only"
+           {% if s.completed %}checked{% endif %} />
+    <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-6 w-6">
+      <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd" />
+    </svg>
+    <span class="sr-only">Set {{ number }} done</span>
+  </label>
+  <button type="submit" formaction="{{ delete_url }}"
+          hx-post="{{ delete_url }}" hx-target="#workout-exercise-{{ we.id }}" hx-swap="outerHTML"
+          hx-sync="#workout-exercises:queue all"
+          aria-label="Delete set {{ number }}"
+          class="flex h-11 w-11 items-center justify-center rounded-xl text-stone-400 hover:bg-stone-100 hover:text-red-600 dark:hover:bg-stone-800">
+    <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
+      <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+    </svg>
+  </button>
+
+  {% if error %}
+    {# Asks the next successful save for a clean row, clearing this message. #}
+    <input type="hidden" name="had_error" value="1" />
+    <p role="alert" class="col-span-5 px-1 text-sm text-red-700 dark:text-red-400">{{ error }}</p>
+  {% endif %}
+</form>

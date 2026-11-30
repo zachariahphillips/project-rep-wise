@@ -1,4 +1,21 @@
-{# htmx swap target for /exercises search; 1C's exercise picker reuses it. #}
+{# htmx swap target for /exercises search. With `pick_action` set, rows
+   become add-to-workout buttons for the workout picker. #}
+{% macro row_body(exercise, icon) %}
+  <span class="min-w-0">
+    <span class="block truncate font-medium">{{ exercise.name }}</span>
+    <span class="block truncate text-sm text-stone-500 dark:text-stone-400">
+      {% if exercise.is_bodyweight %}Bodyweight{% else %}{{ exercise.equipment | map('tag_label') | join(', ') }}{% endif %}
+      · {{ exercise.primary_muscles | map('tag_label') | join(', ') }}
+    </span>
+  </span>
+  <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5 shrink-0 {{ 'text-indigo-600 dark:text-indigo-400' if icon == 'add' else 'text-stone-400' }}">
+    {% if icon == "add" %}
+      <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
+    {% else %}
+      <path fill-rule="evenodd" d="M7.2 14.8a.75.75 0 0 1 0-1.06L10.94 10 7.2 6.26a.75.75 0 1 1 1.06-1.06l4.27 4.27a.75.75 0 0 1 0 1.06L8.26 14.8a.75.75 0 0 1-1.06 0Z" clip-rule="evenodd" />
+    {% endif %}
+  </svg>
+{% endmacro %}
 <div id="exercise-list">
   {% if groups %}
     {% for pattern, items in groups %}
@@ -11,19 +28,21 @@
         <ul class="divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
           {% for exercise in items %}
             <li id="exercise-row-{{ exercise.slug }}">
-              <a href="{{ url_for('exercise_detail', slug=exercise.slug) }}"
-                 class="flex min-h-[3.5rem] items-center justify-between gap-3 px-4 py-3 transition active:bg-stone-100 dark:active:bg-stone-800">
-                <span class="min-w-0">
-                  <span class="block truncate font-medium">{{ exercise.name }}</span>
-                  <span class="block truncate text-sm text-stone-500 dark:text-stone-400">
-                    {% if exercise.is_bodyweight %}Bodyweight{% else %}{{ exercise.equipment | map('tag_label') | join(', ') }}{% endif %}
-                    · {{ exercise.primary_muscles | map('tag_label') | join(', ') }}
-                  </span>
-                </span>
-                <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5 shrink-0 text-stone-400">
-                  <path fill-rule="evenodd" d="M7.2 14.8a.75.75 0 0 1 0-1.06L10.94 10 7.2 6.26a.75.75 0 1 1 1.06-1.06l4.27 4.27a.75.75 0 0 1 0 1.06L8.26 14.8a.75.75 0 0 1-1.06 0Z" clip-rule="evenodd" />
-                </svg>
-              </a>
+              {% if pick_action %}
+                <form method="post" action="{{ pick_action }}" class="m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="exercise_id" value="{{ exercise.id }}" />
+                  <button type="submit" aria-label="Add {{ exercise.name }}"
+                          class="flex min-h-[3.5rem] w-full items-center justify-between gap-3 px-4 py-3 text-left transition active:bg-stone-100 dark:active:bg-stone-800">
+                    {{ row_body(exercise, "add") }}
+                  </button>
+                </form>
+              {% else %}
+                <a href="{{ url_for('exercise_detail', slug=exercise.slug) }}"
+                   class="flex min-h-[3.5rem] items-center justify-between gap-3 px-4 py-3 transition active:bg-stone-100 dark:active:bg-stone-800">
+                  {{ row_body(exercise, "detail") }}
+                </a>
+              {% endif %}
             </li>
           {% endfor %}
         </ul>

@@ -52,8 +52,9 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `seed_exercises.py` | Upserts the library by slug on every app start. Logic only. |
 | `extensions.py` | `db`, `login_manager`, `csrf` singletons. |
 | `templates/_macros.html` | Shared form-field and button macros. |
-| `templates/_exercise_list.html` | htmx swap target for exercise search; reused as the 1C exercise picker. |
-| `templates/workout.html` | Active workout screen (finish / discard). 1C2 adds set logging here. |
+| `templates/_exercise_list.html` | htmx swap target for exercise search; with `pick_action` set, rows become add-to-workout buttons. |
+| `templates/workout.html` | Active workout screen; `workout_add.html` is its exercise picker. |
+| `templates/_workout_exercises.html`, `_workout_exercise.html`, `_set_row.html` | Swap targets for the workout screen: whole list (remove exercise), one card (add / delete set), one row (rejected edit). All workout requests share `hx-sync="#workout-exercises:queue all"`. |
 | `templates/` | Jinja. `_partial.html` files will be htmx swap targets. |
 | `assets/css/app.css` | Tailwind entry; compiled to `static/css/app.css` (committed). |
 | `tests/conftest.py` | CSRF-aware `Client` wrapper, per-test SQLite file. |
@@ -89,6 +90,9 @@ Bump `APP_PHASE` in `app.py` when a phase ships.
 
 - **CSRF is on in tests.** Use the `Client` wrapper; a 400 on POST usually
   means a missing token.
+- **htmx skips requests from forms that fail browser validation**, with no
+  visible error. Don't put `pattern` / `min` / `required` on htmx autosave
+  forms; mark them `novalidate` and validate server-side.
 - **`db.create_all()` only creates missing tables, never columns.** Adding a
   column to an existing table needs an explicit, idempotent `ALTER TABLE`.
 - **SQLite URLs:** 4 slashes = absolute path, 3 = relative to `instance/`.

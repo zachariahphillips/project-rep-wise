@@ -1,0 +1,11 @@
+{# Every exercise card in the open workout; swapped whole when an exercise is removed. #}
+<div id="workout-exercises" class="mt-6 space-y-4">
+  {% for we in workout.exercises %}
+    {% include "_workout_exercise.html" %}
+  {% else %}
+    <div class="rounded-2xl border border-dashed border-stone-300 bg-white px-5 py-8 text-center dark:border-stone-700 dark:bg-stone-900">
+      <p class="font-medium">No exercises yet</p>
+      <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">Add one to start logging sets.</p>
+    </div>
+  {% endfor %}
+</div>

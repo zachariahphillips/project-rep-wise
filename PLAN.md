@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 1C1, 2026-11-25):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. 229 pytest tests green. Next is Phase 1C2 (logging sets).
+**Current status (Phase 1C2, 2026-11-30):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. 291 pytest tests green. Next is Phase 1C3 (history).
 
 ---
 
@@ -137,10 +137,21 @@ Shipped:
 - Today tab stays highlighted on the workout screen; `relative_time` Jinja filter ("just now", "3 days ago")
 - `tests/test_phase_1c1.py` — 30 cases. Visual check at 390×844: idle Today, resume card, active screen, finish flash
 
-##### 1C2 — Logging sets (1 sitting)
+##### 1C2 — Logging sets (1 sitting) — DONE 2026-11-30
 - Active workout screen: add exercises with the 1B3 picker (`_exercise_list.html`), then add / edit / delete sets via htmx
 - Big thumb-friendly inputs with numeric keypads (`inputmode="decimal"` for weight, `numeric` for reps); weight defaults to the user's unit
 - Remove an exercise from the workout (and its sets)
+
+Shipped:
+- Picker at `/workouts/<id>/add`: the same list and live search, with rows as "add" buttons when `pick_action` is set. Adding an exercise appends it with one blank set in the user's unit and scrolls to its card
+- "+ Add set" copies the previous set's weight and reps (not its done state), since the next set is usually the same
+- Set rows save on change. Success is a **204 with no swap**, so a reply landing mid-typing can't overwrite the next field; only a rejected value re-renders the row, keeping what was typed plus the message. The next good save from that row returns a clean row to clear it
+- Weight accepts `62,5`, 0–2000; reps are whole numbers 0–999; blank is allowed for either (finish drops it)
+- Every workout request is queued through `#workout-exercises` (`hx-sync`), so tapping "+ Add set" right after editing can't copy a stale value
+- Gotcha found in the browser check: htmx silently skips a request when the form fails browser validation, so `pattern="[0-9]*"` on reps made "abc" vanish with no save and no message. Rows are `novalidate`; the server is the only judge
+- A hidden first submit button makes Enter save rather than hit the row's delete button
+- Remove exercise uses `hx-confirm`; nested set / exercise ids are checked against the workout in the URL, so mixing your workout id with someone else's set id is a 404
+- `tests/test_phase_1c2.py` — 62 cases. Visual check at 390×844: picker search, typed weight/reps saving across fields, done-tick tint, prefilled second set, error and recovery, finish flash
 
 ##### 1C3 — History (1 sitting)
 - `/history`: finished workouts, newest first, with date, duration, and exercise / set counts

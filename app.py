@@ -7,7 +7,9 @@ See PLAN.md for the roadmap.
 from __future__ import annotations
 
 import logging
+import math
 import os
+import re
 from datetime import datetime
 from urllib.parse import urlsplit
 
@@ -21,16 +23,18 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import exercise_vocab
 from extensions import csrf, db, login_manager
 from forms import LoginForm, SignupForm
-from models import Exercise, User, Workout
+from models import Exercise, User, Workout, WorkoutExercise, WorkoutSet
 from seed_exercises import seed_exercises
 
 load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "1C1"
+APP_PHASE = "1C2"
 
 EXERCISE_SEARCH_MAX_LENGTH = 80
+WEIGHT_MAX = 2000
+REPS_MAX = 999
 
 _PLACEHOLDER_SECRET_KEY = "dev-secret-change-me-in-env"
 
@@ -187,6 +191,58 @@ def _get_open_workout_or_404(workout_id: int) -> Workout:
     return workout
 
 
+def _get_workout_exercise_or_404(workout: Workout, workout_exercise_id: int) -> WorkoutExercise:
+    we = db.session.get(WorkoutExercise, workout_exercise_id)
+    if we is None or we.workout_id != workout.id:
+        abort(404)
+    return we
+
+
+def _get_set_or_404(workout: Workout, set_id: int) -> WorkoutSet:
+    s = db.session.get(WorkoutSet, set_id)
+    if s is None or s.workout_exercise.workout_id != workout.id:
+        abort(404)
+    return s
+
+
+def _parse_weight(raw: str):
+    """(value, error). Blank is None; a comma decimal ("62,5") is accepted."""
+    raw = (raw or "").strip().replace(",", ".")
+    if not raw:
+        return None, None
+    try:
+        value = float(raw)
+    except ValueError:
+        return None, "Weight must be a number."
+    if not math.isfinite(value) or not 0 <= value <= WEIGHT_MAX:
+        return None, f"Weight must be between 0 and {WEIGHT_MAX}."
+    return round(value, 2), None
+
+
+def _parse_reps(raw: str):
+    """(value, error). Blank is None."""
+    raw = (raw or "").strip()
+    if not raw:
+        return None, None
+    if not re.fullmatch(r"[0-9]+", raw):
+        return None, "Reps must be a whole number."
+    value = int(raw)
+    if value > REPS_MAX:
+        return None, f"Reps must be {REPS_MAX} or fewer."
+    return value, None
+
+
+def _is_htmx() -> bool:
+    # History restores also send HX-Request but replace the whole page.
+    return bool(request.headers.get("HX-Request")
+                and not request.headers.get("HX-History-Restore-Request"))
+
+
+def _workout_url(workout: Workout, we: WorkoutExercise = None) -> str:
+    anchor = f"workout-exercise-{we.id}" if we is not None else None
+    return url_for("workout_active", workout_id=workout.id, _anchor=anchor)
+
+
 def _visible_exercises_query():
     """Global exercises plus the signed-in user's own custom ones."""
     return Exercise.query.filter(db.or_(
@@ -221,6 +277,13 @@ def _group_by_pattern(exercises):
         groups.setdefault(e.movement_pattern, []).append(e)
     return [(p, sorted(items, key=lambda e: e.name.lower()))
             for p, items in groups.items() if items]
+
+
+def _exercise_list_context() -> dict:
+    query = (request.args.get("q") or "").strip()[:EXERCISE_SEARCH_MAX_LENGTH]
+    matches = _search_exercises(_visible_exercises_query().all(), query)
+    return {"groups": _group_by_pattern(matches), "query": query,
+            "match_count": len(matches)}
 
 
 def _register_routes(app: Flask) -> None:
@@ -346,16 +409,113 @@ def _register_routes(app: Flask) -> None:
         flash("Workout discarded.", "info")
         return redirect(url_for("today"))
 
+    @app.route("/workouts/<int:workout_id>/add")
+    @login_required
+    def workout_add(workout_id: int):
+        workout = _get_open_workout_or_404(workout_id)
+        context = _exercise_list_context()
+        context["pick_action"] = url_for("workout_add_exercise", workout_id=workout.id)
+        if _is_htmx():
+            return render_template("_exercise_list.html", **context)
+        return render_template("workout_add.html", workout=workout, **context)
+
+    @app.route("/workouts/<int:workout_id>/exercises", methods=["POST"])
+    @login_required
+    def workout_add_exercise(workout_id: int):
+        workout = _get_open_workout_or_404(workout_id)
+        exercise_id = request.form.get("exercise_id", type=int)
+        if exercise_id is None:
+            abort(400)
+        exercise = _visible_exercises_query().filter(Exercise.id == exercise_id).first()
+        if exercise is None:
+            abort(404)
+        we = WorkoutExercise(
+            exercise=exercise,
+            position=max((x.position for x in workout.exercises), default=-1) + 1,
+        )
+        # One blank set so the first row is ready to type into.
+        we.sets.append(WorkoutSet(position=0, unit=current_user.unit_pref))
+        workout.exercises.append(we)
+        db.session.commit()
+        return redirect(_workout_url(workout, we))
+
+    @app.route("/workouts/<int:workout_id>/exercises/<int:we_id>/delete", methods=["POST"])
+    @login_required
+    def workout_remove_exercise(workout_id: int, we_id: int):
+        workout = _get_open_workout_or_404(workout_id)
+        workout.exercises.remove(_get_workout_exercise_or_404(workout, we_id))
+        db.session.commit()
+        if _is_htmx():
+            return render_template("_workout_exercises.html", workout=workout)
+        return redirect(_workout_url(workout))
+
+    @app.route("/workouts/<int:workout_id>/exercises/<int:we_id>/sets", methods=["POST"])
+    @login_required
+    def set_add(workout_id: int, we_id: int):
+        workout = _get_open_workout_or_404(workout_id)
+        we = _get_workout_exercise_or_404(workout, we_id)
+        last = we.sets[-1] if we.sets else None
+        we.sets.append(WorkoutSet(
+            position=(last.position + 1) if last else 0,
+            unit=last.unit if last else current_user.unit_pref,
+            weight=last.weight if last else None,
+            reps=last.reps if last else None,
+        ))
+        db.session.commit()
+        if _is_htmx():
+            return render_template("_workout_exercise.html", workout=workout, we=we)
+        return redirect(_workout_url(workout, we))
+
+    @app.route("/workouts/<int:workout_id>/sets/<int:set_id>", methods=["POST"])
+    @login_required
+    def set_update(workout_id: int, set_id: int):
+        workout = _get_open_workout_or_404(workout_id)
+        s = _get_set_or_404(workout, set_id)
+        weight, weight_error = _parse_weight(request.form.get("weight"))
+        reps, reps_error = _parse_reps(request.form.get("reps"))
+        error = weight_error or reps_error
+        if error:
+            if _is_htmx():
+                we = s.workout_exercise
+                return render_template(
+                    "_set_row.html", workout=workout, we=we, s=s,
+                    number=we.sets.index(s) + 1, error=error,
+                    typed={"weight": request.form.get("weight", ""),
+                           "reps": request.form.get("reps", "")},
+                )
+            flash(error, "error")
+            return redirect(_workout_url(workout, s.workout_exercise))
+        s.weight, s.reps = weight, reps
+        s.completed = bool(request.form.get("completed"))
+        s.logged_at = datetime.utcnow()
+        db.session.commit()
+        if _is_htmx():
+            if request.form.get("had_error"):
+                we = s.workout_exercise
+                return render_template("_set_row.html", workout=workout, we=we, s=s,
+                                       number=we.sets.index(s) + 1)
+            # No swap on success, so a reply landing mid-typing can't
+            # overwrite the next field.
+            return "", 204
+        return redirect(_workout_url(workout, s.workout_exercise))
+
+    @app.route("/workouts/<int:workout_id>/sets/<int:set_id>/delete", methods=["POST"])
+    @login_required
+    def set_delete(workout_id: int, set_id: int):
+        workout = _get_open_workout_or_404(workout_id)
+        s = _get_set_or_404(workout, set_id)
+        we = s.workout_exercise
+        we.sets.remove(s)
+        db.session.commit()
+        if _is_htmx():
+            return render_template("_workout_exercise.html", workout=workout, we=we)
+        return redirect(_workout_url(workout, we))
+
     @app.route("/exercises")
     @login_required
     def exercises_list():
-        query = (request.args.get("q") or "").strip()[:EXERCISE_SEARCH_MAX_LENGTH]
-        matches = _search_exercises(_visible_exercises_query().all(), query)
-        context = {"groups": _group_by_pattern(matches), "query": query,
-                   "match_count": len(matches)}
-        # History restores also send HX-Request but replace the whole page.
-        if (request.headers.get("HX-Request")
-                and not request.headers.get("HX-History-Restore-Request")):
+        context = _exercise_list_context()
+        if _is_htmx():
             return render_template("_exercise_list.html", **context)
         return render_template("exercises.html", **context)
 
