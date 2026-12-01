@@ -53,6 +53,7 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `extensions.py` | `db`, `login_manager`, `csrf` singletons. |
 | `templates/_macros.html` | Shared form-field and button macros. |
 | `templates/_exercise_list.html` | htmx swap target for exercise search; with `pick_action` set, rows become add-to-workout buttons. |
+| `templates/_exercise_filters.html` | Search + equipment / muscle chips as one GET form; include with `filter_url` set. Filtering logic is `_filter_exercises()` in `app.py`. |
 | `templates/workout.html` | Active workout screen; `workout_add.html` is its exercise picker. |
 | `templates/_workout_exercises.html`, `_workout_exercise.html`, `_set_row.html` | Swap targets for the workout screen and history detail: whole list (remove exercise), one card (add / delete set), one row (rejected edit). `workout.is_open` picks `/workouts/…` vs `/history/…` routes. All requests share `hx-sync="#workout-exercises:queue all"`. |
 | `templates/history.html`, `history_detail.html` | Past workouts. Times are UTC in the DB; use `<time datetime="…Z" data-local="date\|time">` and `base.html` rewrites them to local time. |
@@ -94,6 +95,9 @@ Bump `APP_PHASE` in `app.py` when a phase ships.
 - **htmx skips requests from forms that fail browser validation**, with no
   visible error. Don't put `pattern` / `min` / `required` on htmx autosave
   forms; mark them `novalidate` and validate server-side.
+- **Horizontal scroll rows can still widen the page.** A `<fieldset>`
+  wrapper needs `min-w-0`, and an `sr-only` input inside needs a `relative`
+  parent within the row, or it escapes the row's clipping.
 - **`db.create_all()` only creates missing tables, never columns.** Adding a
   column to an existing table needs an explicit, idempotent `ALTER TABLE`.
 - **SQLite URLs:** 4 slashes = absolute path, 3 = relative to `instance/`.

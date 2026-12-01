@@ -31,7 +31,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "1C3"
+APP_PHASE = "1D"
 
 EXERCISE_SEARCH_MAX_LENGTH = 80
 HISTORY_PAGE_SIZE = 20
@@ -351,11 +351,37 @@ def _group_by_pattern(exercises):
             for p, items in groups.items() if items]
 
 
+BODYWEIGHT_CHIP = "bodyweight"
+
+
+def _filter_exercises(exercises, equipment, muscles):
+    """Equipment chips mean "what I have": keep exercises whose required
+    gear is all selected (bodyweight always fits). The "bodyweight" chip
+    turns the filter on with no gear. Muscle chips match main muscles only.
+    Chips widen within a group and narrow across groups."""
+    if equipment:
+        available = set(equipment) - {BODYWEIGHT_CHIP}
+        exercises = [e for e in exercises
+                     if exercise_vocab.fits_equipment(e.equipment, available)]
+    if muscles:
+        wanted = set(muscles)
+        exercises = [e for e in exercises if wanted & set(e.primary_muscles)]
+    return exercises
+
+
 def _exercise_list_context() -> dict:
     query = (request.args.get("q") or "").strip()[:EXERCISE_SEARCH_MAX_LENGTH]
-    matches = _search_exercises(_visible_exercises_query().all(), query)
+    # Unknown values are dropped, so a hand-edited URL can't break the page.
+    equipment = [t for t in (BODYWEIGHT_CHIP, *exercise_vocab.EQUIPMENT)
+                 if t in request.args.getlist("eq")]
+    muscles = [t for t in exercise_vocab.MUSCLES if t in request.args.getlist("muscle")]
+    matches = _filter_exercises(
+        _search_exercises(_visible_exercises_query().all(), query), equipment, muscles)
     return {"groups": _group_by_pattern(matches), "query": query,
-            "match_count": len(matches)}
+            "match_count": len(matches),
+            "selected_equipment": equipment, "selected_muscles": muscles,
+            "equipment_chips": (BODYWEIGHT_CHIP, *exercise_vocab.EQUIPMENT),
+            "muscle_chips": exercise_vocab.MUSCLES}
 
 
 def _register_routes(app: Flask) -> None:

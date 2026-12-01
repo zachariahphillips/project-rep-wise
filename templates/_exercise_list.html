@@ -1,5 +1,5 @@
-{# htmx swap target for /exercises search. With `pick_action` set, rows
-   become add-to-workout buttons for the workout picker. #}
+{# htmx swap target for /exercises search and filters. With `pick_action`
+   set, rows become add-to-workout buttons for the workout picker. #}
 {% macro row_body(exercise, icon) %}
   <span class="min-w-0">
     <span class="block truncate font-medium">{{ exercise.name }}</span>
@@ -17,6 +17,16 @@
   </svg>
 {% endmacro %}
 <div id="exercise-list">
+  {% set filtered = query or selected_equipment or selected_muscles %}
+  {% if filtered %}
+    <p class="mb-4 flex items-center justify-between gap-3 px-1 text-sm text-stone-500 dark:text-stone-400">
+      <span id="match-count">{{ match_count }} exercise{{ "" if match_count == 1 else "s" }}</span>
+      <a href="{{ request.path }}"
+         class="-mr-3 inline-flex h-11 items-center rounded-xl px-3 font-medium text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950">
+        Clear filters
+      </a>
+    </p>
+  {% endif %}
   {% if groups %}
     {% for pattern, items in groups %}
       <section class="mb-6" aria-labelledby="pattern-{{ pattern }}">
@@ -50,8 +60,14 @@
     {% endfor %}
   {% else %}
     <div class="rounded-2xl border border-dashed border-stone-300 bg-white px-5 py-8 text-center dark:border-stone-700 dark:bg-stone-900">
-      <p class="font-medium">No exercises match "{{ query }}"</p>
-      <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">Try a muscle like "chest" or equipment like "dumbbells".</p>
+      {% if query %}
+        <p class="font-medium">No exercises match "{{ query }}"{{ " with these filters" if selected_equipment or selected_muscles }}</p>
+      {% else %}
+        <p class="font-medium">No exercises match these filters</p>
+      {% endif %}
+      <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
+        {% if selected_equipment or selected_muscles %}Try removing a filter.{% else %}Try a muscle like "chest" or equipment like "dumbbells".{% endif %}
+      </p>
     </div>
   {% endif %}
 </div>

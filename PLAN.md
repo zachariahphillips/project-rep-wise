@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 1C3, 2026-11-30):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. 343 pytest tests green. Next is Phase 1D (exercise filters).
+**Current status (Phase 1D, 2026-12-01):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. 370 pytest tests green. Next is Phase 1E (custom exercises).
 
 ---
 
@@ -168,8 +168,16 @@ Shipped:
 - Set saving is one `_save_set()` helper shared by both screens
 - `tests/test_phase_1c3.py` — 52 cases. Visual check at 390×844: list, detail with local time (7:02 AM from 15:02 UTC), edit saved, blank-weight refusal. The browser check skipped the delete flows (covered by tests)
 
-#### 1D — Exercise filters (1 sitting)
+#### 1D — Exercise filters (1 sitting) — DONE 2026-12-01
 - Tap-to-filter chips for equipment and muscle group on `/exercises` and in the picker
+
+Shipped:
+- One shared `_exercise_filters.html`: search box plus two horizontally scrolling chip rows, all in one GET form, so search and chips combine and the URL (`?q=&eq=dumbbells&muscle=chest`) is shareable and survives reload. Works without JS via a noscript "Apply filters" button
+- **Equipment chips mean "what I have"**: an exercise shows only if you have all of its equipment, and bodyweight exercises always fit. Same rule as the planner's `fits_equipment()`, so the list matches what plans will offer
+- Muscle chips match main muscles only. Within a group, chips widen (Biceps + Triceps); across groups, they narrow (Dumbbells + Chest = 3 exercises)
+- The results header shows the match count and a "Clear filters" link; empty states say which filters to loosen. Unknown chip values are ignored
+- Layout gotcha: a `<fieldset>` defaults to `min-width: min-content`, so the chip rows widened the page until `min-w-0`; then the `sr-only` (absolutely positioned) checkboxes still escaped the scroll row's clipping until each chip label got `relative`
+- `tests/test_phase_1d.py` — 27 cases. Visual check at 390×844: page stays 390 wide, tapping Dumbbells then Chest updated the URL, count, and list
 
 #### 1E — Custom exercises (1 sitting)
 - Create / edit / delete your own exercises (`is_custom`, `owner_user_id`), visible only to you
