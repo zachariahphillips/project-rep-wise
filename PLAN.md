@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 1E1, 2026-12-02):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker. 424 pytest tests green. Next is Phase 1E2 (edit custom exercises).
+**Current status (Phase 1E2, 2026-12-02):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, and 1E2 lets you edit them. 452 pytest tests green. Next is Phase 1E3 (delete or archive custom exercises).
 
 ---
 
@@ -197,10 +197,16 @@ Shipped:
 - "Custom" badge on list rows and the detail page
 - `tests/test_phase_1e1.py` — 54 cases. Visual check at 390×844: picker search → `Create "Landmine Press"` → form (390 wide, chips wrap) → added to the workout; badge in the filtered list
 
-##### 1E2 — Edit (1 sitting)
+##### 1E2 — Edit (1 sitting) — DONE 2026-12-02
 - Edit form for your own exercises only; global ones stay read-only
 - Edits change the exercise everywhere, including past workouts (the name shows in History)
 - Switching an exercise with logged sets from "by reps" to "by weight" would make past weightless sets invalid: block that switch, or warn and allow it (decide at 1E2)
+
+Shipped:
+- `/exercises/<slug>/edit`, linked as "Edit" on the detail page of your own exercises. Library and other users' exercises are a 404. Create and edit share `exercise_form.html` and `CustomExerciseForm` (`load()` fills it from the saved row)
+- **The slug never changes**, even on rename, so links and history keep working. The duplicate-name check skips the exercise itself
+- **Decided: block the switch.** "Add reps" → "add weight" is refused once the exercise has a set with reps but no weight, including sets in an open workout (Finish would otherwise silently drop them). Other edits still save. The message suggests creating a new exercise for the weighted version. Weight → reps is always allowed (the weight becomes added load)
+- `tests/test_phase_1e2.py` — 28 cases. Visual check at 390×844: Edit link on the detail page, form prefilled with every saved choice
 
 ##### 1E3 — Delete or archive (1 sitting)
 - With no logged sets, it's a hard delete

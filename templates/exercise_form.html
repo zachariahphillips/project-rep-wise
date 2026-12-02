@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import text_field, primary_button %}
 
-{% block title %}New exercise · RepWise{% endblock %}
+{# Create and edit. `exercise` is set when editing. #}
+{% block title %}{{ "Edit " ~ exercise.name if exercise else "New exercise" }} · RepWise{% endblock %}
 
 {% set legend_class = "mb-2 block text-sm font-medium text-stone-800 dark:text-stone-200" %}
 {% set hint_class = "font-normal text-stone-500 dark:text-stone-400" %}
@@ -46,14 +47,18 @@
 {% block content %}
 <section>
   <div class="flex items-center justify-between gap-3">
-    <h1 class="text-2xl font-semibold tracking-tight">New exercise</h1>
+    <h1 class="text-2xl font-semibold tracking-tight">{{ "Edit exercise" if exercise else "New exercise" }}</h1>
     <a href="{{ cancel_url }}"
        class="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800">
       Cancel
     </a>
   </div>
   <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
-    Only you can see it.{% if workout %} It'll be added to your workout.{% endif %}
+    {% if exercise %}
+      Changes apply everywhere, including past workouts.
+    {% else %}
+      Only you can see it.{% if workout %} It'll be added to your workout.{% endif %}
+    {% endif %}
   </p>
 
   <form method="post" novalidate class="mt-6 space-y-6">
@@ -74,7 +79,7 @@
     {{ options(form.difficulty, "grid-cols-3") }}
     {{ tag_checkboxes(form.stresses, "(optional; plans go easy on these)") }}
 
-    {{ primary_button(form.submit.label.text) }}
+    {{ primary_button("Save changes" if exercise else form.submit.label.text) }}
   </form>
 </section>
 {% endblock %}

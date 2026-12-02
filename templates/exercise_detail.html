@@ -13,10 +13,18 @@
 
 {% block content %}
 <article>
-  <a href="{{ url_for('exercises_list') }}"
-     class="-ml-2 inline-flex h-11 items-center rounded-xl px-2 text-sm font-medium text-indigo-700 dark:text-indigo-400">
-    ← All exercises
-  </a>
+  <div class="flex items-center justify-between gap-3">
+    <a href="{{ url_for('exercises_list') }}"
+       class="-ml-2 inline-flex h-11 items-center rounded-xl px-2 text-sm font-medium text-indigo-700 dark:text-indigo-400">
+      ← All exercises
+    </a>
+    {% if exercise.owner_user_id == current_user.id %}
+      <a id="edit-exercise" href="{{ url_for('exercise_edit', slug=exercise.slug) }}"
+         class="-mr-3 inline-flex h-11 items-center rounded-xl px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950">
+        Edit
+      </a>
+    {% endif %}
+  </div>
 
   <h1 class="mt-2 text-2xl font-semibold tracking-tight">{{ exercise.name }}</h1>
   {% if exercise.is_custom %}<p class="mt-2">{{ custom_badge() }}</p>{% endif %}

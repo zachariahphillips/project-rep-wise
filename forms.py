@@ -140,6 +140,20 @@ class CustomExerciseForm(FlaskForm):
     )
     submit = SubmitField("Create exercise")
 
+    def load(self, exercise) -> None:
+        """Fill the fields from a saved exercise, for editing."""
+        self.name.data = exercise.name
+        self.movement_pattern.data = exercise.movement_pattern
+        self.primary_muscles.data = list(exercise.primary_muscles)
+        self.secondary_muscles.data = list(exercise.secondary_muscles)
+        self.equipment.data = list(exercise.equipment)
+        self.stresses.data = list(exercise.stresses)
+        self.is_compound.data = "yes" if exercise.is_compound else "no"
+        self.difficulty.data = str(exercise.difficulty)
+        increments = (exercise.increment_lb, exercise.increment_kg)
+        self.progression.data = next(
+            (key for key, value in PROGRESSIONS.items() if value == increments), "small")
+
     def to_spec(self) -> dict:
         """Field values as an exercise_vocab spec, minus the slug. A muscle
         ticked as both main and secondary counts as main only."""

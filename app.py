@@ -32,7 +32,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "1E1"
+APP_PHASE = "1E2"
 
 EXERCISE_SEARCH_MAX_LENGTH = 80
 HISTORY_PAGE_SIZE = 20
@@ -407,14 +407,34 @@ def _custom_slug(user, name: str) -> str:
     return slug
 
 
-def _name_taken_message(name: str):
+def _name_taken_message(name: str, exclude: Exercise = None):
     folded = name.casefold()
     for e in _visible_exercises_query():
-        if e.name.casefold() == folded:
+        if e is not exclude and e.name.casefold() == folded:
             if e.is_custom:
                 return f"You already have an exercise called {e.name}."
             return f"{e.name} is already in the library."
     return None
+
+
+def _get_own_custom_exercise_or_404(slug: str) -> Exercise:
+    """Library exercises and other users' are both a 404: read-only, and
+    ids shouldn't leak existence."""
+    exercise = Exercise.query.filter_by(slug=slug, owner_user_id=current_user.id).first()
+    if exercise is None:
+        abort(404)
+    return exercise
+
+
+def _has_weightless_sets(exercise: Exercise) -> bool:
+    """Sets with reps but no weight, including ones in an open workout,
+    which Finish would otherwise silently drop."""
+    return db.session.query(
+        WorkoutSet.query.join(WorkoutExercise)
+        .filter(WorkoutExercise.exercise_id == exercise.id,
+                WorkoutSet.weight.is_(None), WorkoutSet.reps > 0)
+        .exists()
+    ).scalar()
 
 
 def _target_workout():
@@ -742,8 +762,41 @@ def _register_routes(app: Flask) -> None:
                     return redirect(url_for("exercise_detail", slug=exercise.slug))
         cancel_url = (url_for("workout_add", workout_id=workout.id) if workout
                       else url_for("exercises_list"))
-        return render_template("exercise_new.html", form=form, workout=workout,
+        return render_template("exercise_form.html", form=form, workout=workout,
                                cancel_url=cancel_url)
+
+    @app.route("/exercises/<slug>/edit", methods=["GET", "POST"])
+    @login_required
+    def exercise_edit(slug: str):
+        exercise = _get_own_custom_exercise_or_404(slug)
+        form = CustomExerciseForm()
+        if request.method == "GET":
+            form.load(exercise)
+        elif form.validate_on_submit():
+            spec = form.to_spec()
+            taken = _name_taken_message(spec["name"], exclude=exercise)
+            if taken:
+                form.name.errors.append(taken)
+            elif (exercise.weight_is_optional and spec["increment_lb"] is not None
+                  and _has_weightless_sets(exercise)):
+                # Those sets would then fail the "logged needs a weight" rule.
+                form.progression.errors.append(
+                    "You've logged sets of this without a weight, so it has to keep "
+                    "progressing by reps. Create a new exercise for the weighted version.")
+            else:
+                # The slug stays put on rename, so links and history keep working.
+                spec["slug"] = exercise.slug
+                if exercise_vocab.validate_exercise(spec):
+                    abort(400)
+                del spec["slug"]
+                for field, value in spec.items():
+                    setattr(exercise, field, value)
+                db.session.commit()
+                flash("Saved changes.", "success")
+                return redirect(url_for("exercise_detail", slug=exercise.slug))
+        return render_template("exercise_form.html", form=form, exercise=exercise,
+                               workout=None,
+                               cancel_url=url_for("exercise_detail", slug=exercise.slug))
 
     @app.route("/exercises/<slug>")
     @login_required
