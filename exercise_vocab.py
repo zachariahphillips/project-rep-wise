@@ -1,8 +1,8 @@
 """
 Controlled vocabularies for tagging exercises, plus validation.
 
-Pure Python with no Flask or DB imports: the seed script, the future
-custom-exercise form (1E), and the plan generator (5B) all share these
+Pure Python with no Flask or DB imports: the seed script, the
+custom-exercise form, and the plan generator (5B) all share these
 lists, and the generator must stay importable without an app.
 """
 from __future__ import annotations

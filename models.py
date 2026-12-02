@@ -48,8 +48,8 @@ class Exercise(db.Model):
     """A movement in the library. Tag values come from exercise_vocab.
 
     Global exercises (owner_user_id NULL) are managed by seed_exercises.py;
-    custom ones (Phase 1E) belong to a single user. Slugs are unique across
-    both, so 1E must generate collision-free slugs for custom exercises.
+    custom ones belong to a single user. Slugs are unique across both;
+    custom slugs live in their own `u<id>-` space (app.CUSTOM_SLUG_RE).
     """
     __tablename__ = "exercises"
 

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import custom_badge %}
 
 {% block title %}{{ exercise.name }} · RepWise{% endblock %}
 
@@ -18,6 +19,7 @@
   </a>
 
   <h1 class="mt-2 text-2xl font-semibold tracking-tight">{{ exercise.name }}</h1>
+  {% if exercise.is_custom %}<p class="mt-2">{{ custom_badge() }}</p>{% endif %}
   <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
     {{ exercise.movement_pattern | tag_label }}
     · {{ "Compound" if exercise.is_compound else "Isolation" }}

@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 1D, 2026-12-01):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. 370 pytest tests green. Next is Phase 1E (custom exercises).
+**Current status (Phase 1E1, 2026-12-02):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker. 424 pytest tests green. Next is Phase 1E2 (edit custom exercises).
 
 ---
 
@@ -179,10 +179,33 @@ Shipped:
 - Layout gotcha: a `<fieldset>` defaults to `min-width: min-content`, so the chip rows widened the page until `min-w-0`; then the `sr-only` (absolutely positioned) checkboxes still escaped the scroll row's clipping until each chip label got `relative`
 - `tests/test_phase_1d.py` — 27 cases. Visual check at 390×844: page stays 390 wide, tapping Dumbbells then Chest updated the URL, count, and list
 
-#### 1E — Custom exercises (1 sitting)
-- Create / edit / delete your own exercises (`is_custom`, `owner_user_id`), visible only to you
-- Custom exercises must pick tags from the same vocabularies so the planner can use them later
-- Deleting a custom exercise that has logged sets: block it, or archive instead of delete (decide at 1E)
+#### 1E — Custom exercises (split into three sittings)
+Custom exercises (`is_custom`, `owner_user_id`) are visible only to their owner and must pick tags from the same vocabularies, so the planner can use them later.
+
+##### 1E1 — Create (1 sitting) — DONE 2026-12-02
+- "New exercise" form: name, movement pattern, main / secondary muscles, equipment, compound or isolation, difficulty, and "progress by weight" vs "progress by reps" (sets the increments)
+- Server-side validation with `validate_exercise()`; reject a name that duplicates one of your own exercises
+- Collision-free slugs for custom exercises (slugs are unique across global and custom)
+- Custom exercises show up in the list, the picker, and the filters, marked "Custom"
+- "Can't find it? Create one" from the picker's empty search adds the new exercise straight to the workout
+
+Shipped:
+- `/exercises/new` (`CustomExerciseForm`): every choice comes from `exercise_vocab`, plus optional "Puts strain on" joints so the planner can respect limitations. "How it gets harder" picks the increments: small jumps (5 lb · 2.5 kg), big jumps (10 lb · 5 kg), or reps (no weight needed when logging). The saved row is re-checked with `validate_exercise()`
+- A muscle ticked as both main and secondary counts as main. Duplicate names are rejected (case-insensitive) against **your own exercises and the library**, so the picker never shows two "Push-Up"s; other users' names don't count
+- Slugs are `u<user id>-<name>`, with `-2`, `-3` on collisions and ASCII folding ("Übung" → `ubung`). A test keeps library slugs out of the `u<digits>-` space, so a future library addition can't collide with a custom slug and break the startup seed
+- Entry points: "+ New" on Exercises, "Can't find it? Create your own" under every list, and `Create "<search>"` on an empty search. All of them carry the search text and chips into the form. From the picker, the new exercise goes straight into the workout with a blank first set. A stale or foreign `workout_id` is ignored, so the form is never lost
+- "Custom" badge on list rows and the detail page
+- `tests/test_phase_1e1.py` — 54 cases. Visual check at 390×844: picker search → `Create "Landmine Press"` → form (390 wide, chips wrap) → added to the workout; badge in the filtered list
+
+##### 1E2 — Edit (1 sitting)
+- Edit form for your own exercises only; global ones stay read-only
+- Edits change the exercise everywhere, including past workouts (the name shows in History)
+- Switching an exercise with logged sets from "by reps" to "by weight" would make past weightless sets invalid: block that switch, or warn and allow it (decide at 1E2)
+
+##### 1E3 — Delete or archive (1 sitting)
+- With no logged sets, it's a hard delete
+- With logged sets, archive instead: add `archived_at` (an explicit, idempotent `ALTER TABLE`), hide it from the list, picker, and future plans, and keep it in History. Offer an un-archive option
+- Removing it from an open workout follows the normal finish rules
 
 **End state:** a working (if plain) lift log you can use on your phone.
 

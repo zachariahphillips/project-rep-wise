@@ -1,8 +1,12 @@
 {# htmx swap target for /exercises search and filters. With `pick_action`
    set, rows become add-to-workout buttons for the workout picker. #}
+{% from "_macros.html" import custom_badge %}
 {% macro row_body(exercise, icon) %}
   <span class="min-w-0">
-    <span class="block truncate font-medium">{{ exercise.name }}</span>
+    <span class="flex min-w-0 items-center gap-2">
+      <span class="truncate font-medium">{{ exercise.name }}</span>
+      {% if exercise.is_custom %}{{ custom_badge() }}{% endif %}
+    </span>
     <span class="block truncate text-sm text-stone-500 dark:text-stone-400">
       {% if exercise.is_bodyweight %}Bodyweight{% else %}{{ exercise.equipment | map('tag_label') | join(', ') }}{% endif %}
       · {{ exercise.primary_muscles | map('tag_label') | join(', ') }}
@@ -68,6 +72,17 @@
       <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
         {% if selected_equipment or selected_muscles %}Try removing a filter.{% else %}Try a muscle like "chest" or equipment like "dumbbells".{% endif %}
       </p>
+      <a id="create-exercise-empty" href="{{ create_url }}"
+         class="mt-4 inline-flex h-11 items-center justify-center rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98]">
+        {% if query %}Create "{{ query }}"{% else %}Create an exercise{% endif %}
+      </a>
     </div>
+  {% endif %}
+  {% if groups %}
+    <p class="mt-2 text-center text-sm text-stone-500 dark:text-stone-400">
+      Can't find it?
+      <a id="create-exercise" href="{{ create_url }}"
+         class="inline-flex h-11 items-center px-1 font-medium text-indigo-700 underline-offset-2 hover:underline dark:text-indigo-400">Create your own</a>
+    </p>
   {% endif %}
 </div>

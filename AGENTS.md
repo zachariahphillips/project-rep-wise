@@ -54,6 +54,7 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `templates/_macros.html` | Shared form-field and button macros. |
 | `templates/_exercise_list.html` | htmx swap target for exercise search; with `pick_action` set, rows become add-to-workout buttons. |
 | `templates/_exercise_filters.html` | Search + equipment / muscle chips as one GET form; include with `filter_url` set. Filtering logic is `_filter_exercises()` in `app.py`. |
+| `templates/exercise_new.html` | Custom-exercise form (`CustomExerciseForm` in `forms.py`). `?workout_id=` adds the result to that open workout; `?name=`, `eq`, `muscle` prefill. Custom slugs are `u<id>-…` (`CUSTOM_SLUG_RE`); never give a library exercise a slug in that shape. |
 | `templates/workout.html` | Active workout screen; `workout_add.html` is its exercise picker. |
 | `templates/_workout_exercises.html`, `_workout_exercise.html`, `_set_row.html` | Swap targets for the workout screen and history detail: whole list (remove exercise), one card (add / delete set), one row (rejected edit). `workout.is_open` picks `/workouts/…` vs `/history/…` routes. All requests share `hx-sync="#workout-exercises:queue all"`. |
 | `templates/history.html`, `history_detail.html` | Past workouts. Times are UTC in the DB; use `<time datetime="…Z" data-local="date\|time">` and `base.html` rewrites them to local time. |

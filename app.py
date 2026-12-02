@@ -10,6 +10,7 @@ import logging
 import math
 import os
 import re
+import unicodedata
 from datetime import datetime
 from urllib.parse import urlsplit
 
@@ -23,7 +24,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 import exercise_vocab
 from extensions import csrf, db, login_manager
-from forms import LoginForm, SignupForm
+from forms import CUSTOM_EXERCISE_NAME_MAX, CustomExerciseForm, LoginForm, SignupForm
 from models import Exercise, User, Workout, WorkoutExercise, WorkoutSet
 from seed_exercises import seed_exercises
 
@@ -31,7 +32,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "1D"
+APP_PHASE = "1E1"
 
 EXERCISE_SEARCH_MAX_LENGTH = 80
 HISTORY_PAGE_SIZE = 20
@@ -369,7 +370,7 @@ def _filter_exercises(exercises, equipment, muscles):
     return exercises
 
 
-def _exercise_list_context() -> dict:
+def _exercise_list_context(workout: Workout = None) -> dict:
     query = (request.args.get("q") or "").strip()[:EXERCISE_SEARCH_MAX_LENGTH]
     # Unknown values are dropped, so a hand-edited URL can't break the page.
     equipment = [t for t in (BODYWEIGHT_CHIP, *exercise_vocab.EQUIPMENT)
@@ -377,11 +378,66 @@ def _exercise_list_context() -> dict:
     muscles = [t for t in exercise_vocab.MUSCLES if t in request.args.getlist("muscle")]
     matches = _filter_exercises(
         _search_exercises(_visible_exercises_query().all(), query), equipment, muscles)
+    # The search and chips carry over as a starting point for the new exercise.
+    create_url = url_for(
+        "exercise_new", workout_id=workout.id if workout else None,
+        name=query or None, eq=[t for t in equipment if t != BODYWEIGHT_CHIP],
+        muscle=muscles)
     return {"groups": _group_by_pattern(matches), "query": query,
             "match_count": len(matches),
             "selected_equipment": equipment, "selected_muscles": muscles,
             "equipment_chips": (BODYWEIGHT_CHIP, *exercise_vocab.EQUIPMENT),
-            "muscle_chips": exercise_vocab.MUSCLES}
+            "muscle_chips": exercise_vocab.MUSCLES,
+            "create_url": create_url}
+
+
+# Global slugs never start with this (test-enforced), so a library addition
+# can't collide with a custom exercise and break the startup seed.
+CUSTOM_SLUG_RE = re.compile(r"^u[0-9]+-")
+_SLUG_BASE_MAX = 60
+
+
+def _custom_slug(user, name: str) -> str:
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    words = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
+    base = f"u{user.id}-{words[:_SLUG_BASE_MAX].strip('-') or 'exercise'}"
+    slug, n = base, 2
+    while Exercise.query.filter_by(slug=slug).first() is not None:
+        slug, n = f"{base}-{n}", n + 1
+    return slug
+
+
+def _name_taken_message(name: str):
+    folded = name.casefold()
+    for e in _visible_exercises_query():
+        if e.name.casefold() == folded:
+            if e.is_custom:
+                return f"You already have an exercise called {e.name}."
+            return f"{e.name} is already in the library."
+    return None
+
+
+def _target_workout():
+    """The open workout a new exercise should be added to, if any. A stale
+    or foreign id is ignored rather than a 404, so the form isn't lost."""
+    workout_id = request.args.get("workout_id", type=int)
+    if workout_id is None:
+        return None
+    workout = db.session.get(Workout, workout_id)
+    if workout is None or workout.user_id != current_user.id or not workout.is_open:
+        return None
+    return workout
+
+
+def _add_to_workout(workout: Workout, exercise: Exercise) -> WorkoutExercise:
+    we = WorkoutExercise(
+        exercise=exercise,
+        position=max((x.position for x in workout.exercises), default=-1) + 1,
+    )
+    # One blank set so the first row is ready to type into.
+    we.sets.append(WorkoutSet(position=0, unit=current_user.unit_pref))
+    workout.exercises.append(we)
+    return we
 
 
 def _register_routes(app: Flask) -> None:
@@ -511,7 +567,7 @@ def _register_routes(app: Flask) -> None:
     @login_required
     def workout_add(workout_id: int):
         workout = _get_open_workout_or_404(workout_id)
-        context = _exercise_list_context()
+        context = _exercise_list_context(workout)
         context["pick_action"] = url_for("workout_add_exercise", workout_id=workout.id)
         if _is_htmx():
             return render_template("_exercise_list.html", **context)
@@ -527,13 +583,7 @@ def _register_routes(app: Flask) -> None:
         exercise = _visible_exercises_query().filter(Exercise.id == exercise_id).first()
         if exercise is None:
             abort(404)
-        we = WorkoutExercise(
-            exercise=exercise,
-            position=max((x.position for x in workout.exercises), default=-1) + 1,
-        )
-        # One blank set so the first row is ready to type into.
-        we.sets.append(WorkoutSet(position=0, unit=current_user.unit_pref))
-        workout.exercises.append(we)
+        we = _add_to_workout(workout, exercise)
         db.session.commit()
         return redirect(_workout_url(workout, we))
 
@@ -654,6 +704,46 @@ def _register_routes(app: Flask) -> None:
         if _is_htmx():
             return render_template("_exercise_list.html", **context)
         return render_template("exercises.html", **context)
+
+    @app.route("/exercises/new", methods=["GET", "POST"])
+    @login_required
+    def exercise_new():
+        workout = _target_workout()
+        form = CustomExerciseForm()
+        if request.method == "GET":
+            form.name.data = (request.args.get("name") or "").strip()[:CUSTOM_EXERCISE_NAME_MAX]
+            form.equipment.data = [t for t in exercise_vocab.EQUIPMENT
+                                   if t in request.args.getlist("eq")]
+            form.primary_muscles.data = [t for t in exercise_vocab.MUSCLES
+                                         if t in request.args.getlist("muscle")]
+        elif form.validate_on_submit():
+            taken = _name_taken_message(form.name.data)
+            if taken:
+                form.name.errors.append(taken)
+            else:
+                spec = form.to_spec()
+                spec["slug"] = _custom_slug(current_user, spec["name"])
+                if exercise_vocab.validate_exercise(spec):
+                    abort(400)
+                exercise = Exercise(is_custom=True, owner_user_id=current_user.id, **spec)
+                db.session.add(exercise)
+                we = _add_to_workout(workout, exercise) if workout else None
+                try:
+                    db.session.commit()
+                except IntegrityError:
+                    # A double-submit raced us to the same slug.
+                    db.session.rollback()
+                    form.name.errors.append("That didn't save. Please try again.")
+                else:
+                    if we is not None:
+                        flash(f"Created {exercise.name} and added it to your workout.", "success")
+                        return redirect(_workout_url(workout, we))
+                    flash(f"Created {exercise.name}.", "success")
+                    return redirect(url_for("exercise_detail", slug=exercise.slug))
+        cancel_url = (url_for("workout_add", workout_id=workout.id) if workout
+                      else url_for("exercises_list"))
+        return render_template("exercise_new.html", form=form, workout=workout,
+                               cancel_url=cancel_url)
 
     @app.route("/exercises/<slug>")
     @login_required
