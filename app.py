@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 from dotenv import load_dotenv
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
-from sqlalchemy import event, text
+from sqlalchemy import event, inspect as sa_inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -32,7 +32,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "1E2"
+APP_PHASE = "1E3"
 
 EXERCISE_SEARCH_MAX_LENGTH = 80
 HISTORY_PAGE_SIZE = 20
@@ -68,6 +68,24 @@ def _configure_sqlite_journal_mode(dbapi_connection, _connection_record) -> None
         cursor.execute(f"PRAGMA journal_mode={_sqlite_journal_mode()}")
     finally:
         cursor.close()
+
+
+# Columns added after their table first shipped: (table, column, SQL type).
+# db.create_all() only creates missing tables, so deployed databases need
+# these added explicitly. Append only; never edit or reorder.
+ADDED_COLUMNS = (
+    ("exercises", "archived_at", "DATETIME"),
+)
+
+
+def _add_missing_columns() -> None:
+    """Idempotent: runs on every boot and only alters what's missing."""
+    inspector = sa_inspect(db.engine)
+    for table, column, sql_type in ADDED_COLUMNS:
+        if column not in {c["name"] for c in inspector.get_columns(table)}:
+            with db.engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}"))
+            log.info("Added column %s.%s", table, column)
 
 
 def _is_production_env() -> bool:
@@ -130,6 +148,7 @@ def create_app() -> Flask:
         if _is_sqlite_database_url(app.config["SQLALCHEMY_DATABASE_URI"]):
             event.listen(db.engine, "connect", _configure_sqlite_journal_mode)
         db.create_all()
+        _add_missing_columns()
         # Keeps a deployed library in sync with seed_exercises.py on reload,
         # with no manual step. Idempotent, and a no-op write when unchanged.
         seed_exercises()
@@ -316,12 +335,17 @@ def _day_label(when: datetime, now: datetime = None) -> str:
     return label if when.year == now.year else f"{label}, {when.year}"
 
 
-def _visible_exercises_query():
-    """Global exercises plus the signed-in user's own custom ones."""
-    return Exercise.query.filter(db.or_(
+def _visible_exercises_query(include_archived: bool = False):
+    """Global exercises plus the signed-in user's own custom ones. Archived
+    ones only when asked: their pages and past workouts still work, but
+    lists and the picker never offer them."""
+    query = Exercise.query.filter(db.or_(
         Exercise.owner_user_id.is_(None),
         Exercise.owner_user_id == current_user.id,
     ))
+    if not include_archived:
+        query = query.filter(Exercise.archived_at.is_(None))
+    return query
 
 
 def _exercise_search_text(exercise: Exercise) -> str:
@@ -409,8 +433,10 @@ def _custom_slug(user, name: str) -> str:
 
 def _name_taken_message(name: str, exclude: Exercise = None):
     folded = name.casefold()
-    for e in _visible_exercises_query():
+    for e in _visible_exercises_query(include_archived=True):
         if e is not exclude and e.name.casefold() == folded:
+            if e.is_archived:
+                return f"You have an archived exercise called {e.name}. Restore it instead."
             if e.is_custom:
                 return f"You already have an exercise called {e.name}."
             return f"{e.name} is already in the library."
@@ -424,6 +450,14 @@ def _get_own_custom_exercise_or_404(slug: str) -> Exercise:
     if exercise is None:
         abort(404)
     return exercise
+
+
+def _logged_set_count(exercise: Exercise) -> int:
+    """Sets that Finish would keep, in any workout, open or finished."""
+    sets = (WorkoutSet.query.join(WorkoutExercise)
+            .filter(WorkoutExercise.exercise_id == exercise.id, WorkoutSet.reps > 0)
+            .all())
+    return sum(1 for s in sets if s.is_logged)
 
 
 def _has_weightless_sets(exercise: Exercise) -> bool:
@@ -723,6 +757,9 @@ def _register_routes(app: Flask) -> None:
         context = _exercise_list_context()
         if _is_htmx():
             return render_template("_exercise_list.html", **context)
+        context["archived_count"] = Exercise.query.filter(
+            Exercise.owner_user_id == current_user.id,
+            Exercise.archived_at.isnot(None)).count()
         return render_template("exercises.html", **context)
 
     @app.route("/exercises/new", methods=["GET", "POST"])
@@ -798,13 +835,58 @@ def _register_routes(app: Flask) -> None:
                                workout=None,
                                cancel_url=url_for("exercise_detail", slug=exercise.slug))
 
+    @app.route("/exercises/<slug>/delete", methods=["POST"])
+    @login_required
+    def exercise_delete(slug: str):
+        exercise = _get_own_custom_exercise_or_404(slug)
+        if exercise.is_archived:
+            abort(404)
+        name = exercise.name
+        if _logged_set_count(exercise):
+            # Deleting would rip sets out of past workouts.
+            exercise.archived_at = datetime.utcnow()
+            db.session.commit()
+            flash(f"Archived {name}. It's hidden from your lists, "
+                  "and your past workouts keep it.", "info")
+        else:
+            # Only unlogged rows remain (e.g. a blank set in an open
+            # workout), which Finish would drop anyway.
+            for we in WorkoutExercise.query.filter_by(exercise_id=exercise.id):
+                db.session.delete(we)
+            db.session.delete(exercise)
+            db.session.commit()
+            flash(f"Deleted {name}.", "info")
+        return redirect(url_for("exercises_list"))
+
+    @app.route("/exercises/<slug>/restore", methods=["POST"])
+    @login_required
+    def exercise_restore(slug: str):
+        exercise = _get_own_custom_exercise_or_404(slug)
+        exercise.archived_at = None
+        db.session.commit()
+        flash(f"Restored {exercise.name}.", "success")
+        return redirect(url_for("exercise_detail", slug=exercise.slug))
+
+    @app.route("/exercises/archived")
+    @login_required
+    def exercises_archived():
+        archived = (Exercise.query
+                    .filter(Exercise.owner_user_id == current_user.id,
+                            Exercise.archived_at.isnot(None))
+                    .order_by(Exercise.name).all())
+        return render_template("exercises_archived.html", exercises=archived)
+
     @app.route("/exercises/<slug>")
     @login_required
     def exercise_detail(slug: str):
-        exercise = _visible_exercises_query().filter(Exercise.slug == slug).first()
+        exercise = (_visible_exercises_query(include_archived=True)
+                    .filter(Exercise.slug == slug).first())
         if exercise is None:
             abort(404)
-        return render_template("exercise_detail.html", exercise=exercise)
+        is_own = exercise.owner_user_id == current_user.id
+        logged_sets = _logged_set_count(exercise) if is_own and not exercise.is_archived else 0
+        return render_template("exercise_detail.html", exercise=exercise, is_own=is_own,
+                               logged_sets=logged_sets)
 
     @app.route("/healthz")
     def healthz():

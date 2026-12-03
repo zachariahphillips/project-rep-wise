@@ -72,6 +72,13 @@ class Exercise(db.Model):
         nullable=True, index=True,
     )
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    # Set instead of deleting a custom exercise with logged sets: hidden from
+    # lists, the picker, and plans, but past workouts still point at it.
+    archived_at = db.Column(db.DateTime, nullable=True)
+
+    @property
+    def is_archived(self) -> bool:
+        return self.archived_at is not None
 
     @property
     def is_bodyweight(self) -> bool:

@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 1E2, 2026-12-02):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, and 1E2 lets you edit them. 452 pytest tests green. Next is Phase 1E3 (delete or archive custom exercises).
+**Current status (Phase 1E3, 2026-12-03):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. 481 pytest tests green. Next is Phase 2 (deploy).
 
 ---
 
@@ -208,10 +208,18 @@ Shipped:
 - **Decided: block the switch.** "Add reps" → "add weight" is refused once the exercise has a set with reps but no weight, including sets in an open workout (Finish would otherwise silently drop them). Other edits still save. The message suggests creating a new exercise for the weighted version. Weight → reps is always allowed (the weight becomes added load)
 - `tests/test_phase_1e2.py` — 28 cases. Visual check at 390×844: Edit link on the detail page, form prefilled with every saved choice
 
-##### 1E3 — Delete or archive (1 sitting)
+##### 1E3 — Delete or archive (1 sitting) — DONE 2026-12-03
 - With no logged sets, it's a hard delete
 - With logged sets, archive instead: add `archived_at` (an explicit, idempotent `ALTER TABLE`), hide it from the list, picker, and future plans, and keep it in History. Offer an un-archive option
 - Removing it from an open workout follows the normal finish rules
+
+Shipped:
+- First schema change on a shipped table: `ADDED_COLUMNS` in `app.py` plus `_add_missing_columns()` runs after `db.create_all()` on every boot and only alters what's missing. Tested on a rebuilt pre-1E3 schema and on the real 1E1 visual-check database
+- One button on your own exercise's page. With no logged sets it reads "Delete exercise" and deletes outright, taking any blank rows in an open workout with it. With logged sets, including ones in an unfinished workout, it reads "Archive exercise" and says why before you tap. Both ask to confirm; the name inside the inline `confirm()` is `tojson | forceescape`d (tested with a hostile name)
+- Archived: hidden from the list, search, filters, and the picker (adding by id is a 404). Still shown in History and in an open workout, which can still finish. Its page shows an "Archived" notice with Restore; there's no path from archived to deleted. Its name stays taken ("Restore it instead")
+- "Archived exercises (N)" link at the bottom of Exercises, shown only when there are any, leading to `/exercises/archived`
+- **Phase 5 planner must use `_visible_exercises_query()` (archived excluded) or filter `archived_at IS NULL`**
+- `tests/test_phase_1e3.py` — 29 cases. Visual check at 390×844: migration on the old database, a set logged in the open workout, then the detail page switched to "Archive exercise" with its explanation
 
 **End state:** a working (if plain) lift log you can use on your phone.
 

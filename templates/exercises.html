@@ -15,5 +15,14 @@
   {% with filter_url = url_for('exercises_list') %}{% include "_exercise_filters.html" %}{% endwith %}
 
   {% include "_exercise_list.html" %}
+
+  {% if archived_count %}
+    <p class="text-center">
+      <a id="archived-link" href="{{ url_for('exercises_archived') }}"
+         class="inline-flex h-11 items-center px-2 text-sm font-medium text-stone-600 underline-offset-2 hover:underline dark:text-stone-400">
+        Archived exercises ({{ archived_count }})
+      </a>
+    </p>
+  {% endif %}
 </section>
 {% endblock %}
