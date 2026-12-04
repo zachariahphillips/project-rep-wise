@@ -5,6 +5,9 @@
 *.db
 flask_session/
 instance/
+# Production database and backups on the server; never committed.
+data/
+backups/
 
 __pycache__/
 node_modules/

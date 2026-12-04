@@ -32,7 +32,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "1E3"
+APP_PHASE = "2A"
 
 EXERCISE_SEARCH_MAX_LENGTH = 80
 HISTORY_PAGE_SIZE = 20

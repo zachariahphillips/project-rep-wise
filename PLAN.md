@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 1E3, 2026-12-03):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. 481 pytest tests green. Next is Phase 2 (deploy).
+**Current status (Phase 2A, 2026-12-04):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. 528 pytest tests green. Next is 2B (installable app).
 
 ---
 
@@ -223,13 +223,38 @@ Shipped:
 
 **End state:** a working (if plain) lift log you can use on your phone.
 
-### Phase 2 — Deploy (1 sitting)
+### Phase 2 — Deploy (split into four sittings)
 
-Ship early so real gym use drives the rest of the roadmap.
+Ship early so real gym use drives the rest of the roadmap. Already done in 1A: `/healthz` with a DB check, production cookie flags, the production `SECRET_KEY` guard, `ProxyFix`, and the `SQLITE_JOURNAL_MODE=DELETE` switch for PythonAnywhere's filesystem.
 
-- PythonAnywhere deploy using PantryPal's runbook, preflight helper, and backup scripts
-- `/healthz` DB check, production cookie flags, `ProxyFix`
-- PWA manifest + icons so it installs to the home screen (offline comes in Phase 8)
+##### 2A — Deploy-ready repo (1 sitting, code only) — DONE 2026-12-04
+- `pythonanywhere_wsgi.py.example` and a pinned `requirements.txt` check
+- Port PantryPal's `scripts/pythonanywhere_preflight.py`: run on the server before Reload; checks env vars, a real secret key, the DB path is absolute and writable, journal mode, compiled CSS present
+- Port `scripts/prod_smoke.py`: hits a live URL for `/healthz`, signup, a logged set, and the HTTPS cookie flags
+- README deploy runbook adapted from PantryPal (one-time setup, Web tab, redeploys)
+
+Shipped:
+- `pythonanywhere_wsgi.py.example` loads the server `.env` *before* setting its defaults (production, `data/repwise.sqlite3`, `DELETE`). `load_dotenv` never overrides a variable that's already set, so the other order would silently ignore `.env`; a test fails if the order flips
+- `requirements.txt`: every package now has a floor and a below-next-major cap (test-enforced), so a server `pip install` can't pull a major version CI never ran
+- `scripts/pythonanywhere_preflight.py` errors on: missing `.env`, `FLASK_ENV`≠production, debug on, a placeholder or under-32-character secret, a non-`sqlite:////` URL, a database folder that is missing or unwritable, journal mode other than `DELETE`, missing `data/` or `backups/` (`--create-dirs` makes them), missing or empty compiled CSS, and app packages that don't import (wrong virtualenv). A database outside `data/` is only a warning. The README's sample `.env` is test-checked to pass it
+- `scripts/prod_smoke.py <username|URL>` covers `/healthz` (the phase must match the local checkout, which catches a stale deploy), signup, start a workout, add Goblet Squat, an htmx set save (204), finish, History, a custom exercise, sign-out, then a remember-me sign-in. Over HTTPS it checks that `session` and `remember_token` are Secure, HttpOnly, and SameSite=Lax. It uses random users so it's safe to rerun live. pytest runs it end to end against a real threaded server, so a route or markup change breaks the test, not the deploy. It also passed against local gunicorn
+- README "Deploy to PythonAnywhere": a short every-deploy list, one-time setup, preflight, the Web tab (including Force HTTPS), the smoke test (live and local gunicorn), and redeploys. Backups are marked as 2D
+- `data/` and `backups/` gitignored
+- `tests/test_phase_2a.py`: 47 cases
+
+##### 2B — Installable app (1 sitting, code only)
+- `site.webmanifest` (standalone, theme color, start URL `/today`), 192 / 512 / maskable icons, `apple-touch-icon`, iOS status-bar meta tags
+- Check it in the browser at phone size; offline support is still Phase 8
+
+##### 2C — Go live (1 sitting, together)
+- You: create the PythonAnywhere account and do the Web-tab clicks. Me: walk through the runbook step by step and debug whatever breaks
+- Run the preflight on the server, Reload, then the smoke test against the live URL
+- Install on your phone from Safari's "Add to Home Screen" and log a real set
+
+##### 2D — Backups (1 sitting)
+- Port `scripts/backup_sqlite.py` (online SQLite backup API, so it's safe while the app runs) and schedule it daily on PythonAnywhere
+- Prove a backup restores: restore into a scratch DB and boot the app on it
+- Backup reminder ported from PantryPal if the scheduled task can't cover it
 
 **End state:** RepWise on a public URL, installed on your phone.
 

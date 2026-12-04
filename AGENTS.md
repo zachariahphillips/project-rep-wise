@@ -61,6 +61,9 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `templates/history.html`, `history_detail.html` | Past workouts. Times are UTC in the DB; use `<time datetime="…Z" data-local="date\|time">` and `base.html` rewrites them to local time. |
 | `templates/` | Jinja. `_partial.html` files will be htmx swap targets. |
 | `assets/css/app.css` | Tailwind entry; compiled to `static/css/app.css` (committed). |
+| `pythonanywhere_wsgi.py.example` | Template for the PythonAnywhere WSGI file. Loads `.env` before its defaults (order is test-enforced). |
+| `scripts/pythonanywhere_preflight.py` | Run on the server before every Reload; exits 1 on setup mistakes. New required env vars or files belong here too. |
+| `scripts/prod_smoke.py` | Real-HTTP smoke run against local gunicorn or the live URL (`<username>` works). `tests/test_phase_2a.py` runs it against a live server, so if you change a route, form field, or flash message it relies on, update the script. |
 | `tests/conftest.py` | CSRF-aware `Client` wrapper, per-test SQLite file. |
 | `tests/test_phase_XX.py` | One file per phase. |
 | `PLAN.md` | Roadmap, plan-builder rules, data model. |
@@ -78,6 +81,9 @@ Work happens in **phases** from `PLAN.md`. Each phase:
 5. **Visual verify (UI phases)** — local server + Chrome DevTools MCP at
    390×844. Screenshots go in `/tmp/`, never committed.
 6. **Update `PLAN.md`** — mark the phase done with a short summary.
+   Once deployed (Phase 2C on), also deploy and run
+   `scripts/prod_smoke.py <username>`. The smoke test checks that
+   `/healthz` reports the local `APP_PHASE`.
 7. **Commit** — `Phase XX: <short description>`, push to `main` (single-dev
    repo, no PR flow).
 
@@ -87,7 +93,10 @@ Bump `APP_PHASE` in `app.py` when a phase ships.
 
 - Comments explain constraints the code can't show, not what the next line does.
 - Tests carry docstrings explaining what they guard.
-- No new dependencies without a reason; pin them in `requirements.txt` with a comment.
+- No new dependencies without a reason; pin them in `requirements.txt` with
+  a comment, a `>=` floor, and a below-next-major `<` cap (test-enforced).
+  If the app imports a new runtime package, add it to `RUNTIME_MODULES` in
+  the preflight too.
 - Weights are stored **with their unit** per set; convert only for display.
 
 ## Gotchas inherited from PantryPal

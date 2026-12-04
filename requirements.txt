@@ -1,12 +1,14 @@
-flask>=3.0.0
-flask-sqlalchemy>=3.1.0
+# Upper bounds stop a server-side `pip install` from pulling a new major
+# version that CI never ran. Raise a cap deliberately, with the tests green.
+flask>=3.0.0,<4
+flask-sqlalchemy>=3.1.0,<4
 # CSRF protection is on from Phase 0 so every later form and htmx request
 # goes through the same guard the tests exercise.
-flask-wtf>=1.2.0
-flask-login>=0.6.3
+flask-wtf>=1.2.0,<2
+flask-login>=0.6.3,<0.7
 # Required by WTForms' Email() validator on the signup and login forms.
-email-validator>=2.1.0
-python-dotenv>=1.0.0
+email-validator>=2.1.0,<3
+python-dotenv>=1.0.0,<2
 
 # --- production WSGI server ---
 # Run with `--workers=1`: SQLite is single-writer, and more worker
@@ -14,4 +16,4 @@ python-dotenv>=1.0.0
 gunicorn>=22.0.0,<23.0.0
 
 # --- dev / test only ---
-pytest>=8.0.0
+pytest>=8.0.0,<9

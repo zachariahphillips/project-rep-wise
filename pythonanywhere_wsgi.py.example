@@ -1,0 +1,36 @@
+"""
+PythonAnywhere WSGI template for RepWise.
+
+On PythonAnywhere, open the Web tab's WSGI configuration file
+(`/var/www/<your-pythonanywhere-username>_pythonanywhere_com_wsgi.py`),
+replace its contents with this file, and put your account name in
+PROJECT_DIR.
+
+Do not start Flask's development server here. PythonAnywhere owns the web
+server; this file only imports RepWise's Flask app object as `application`.
+Real settings (secret key and so on) live in the project's server-side
+`.env`, which `app.py` loads; the defaults below only fill gaps.
+"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+PROJECT_DIR = Path("/home/<your-pythonanywhere-username>/project-rep-wise")
+
+os.chdir(PROJECT_DIR)
+if str(PROJECT_DIR) not in sys.path:
+    sys.path.insert(0, str(PROJECT_DIR))
+
+# Load .env before the defaults: load_dotenv never overrides a variable
+# that's already set, so defaults set first would silently beat .env.
+from dotenv import load_dotenv  # noqa: E402
+
+load_dotenv(PROJECT_DIR / ".env")
+os.environ.setdefault("FLASK_ENV", "production")
+# PROJECT_DIR is absolute, so this yields sqlite://// (four slashes).
+os.environ.setdefault("DATABASE_URL", f"sqlite:///{PROJECT_DIR / 'data' / 'repwise.sqlite3'}")
+os.environ.setdefault("SQLITE_JOURNAL_MODE", "DELETE")
+
+from app import app as application  # noqa: E402,F401
