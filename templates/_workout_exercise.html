@@ -20,6 +20,22 @@
     {% endif %}
   </div>
 
+  {% if workout.is_open %}
+    {% set last = last_session(we.exercise) %}
+    <p id="last-time-{{ we.id }}" class="-mt-1 text-sm text-stone-500 dark:text-stone-400">
+      {% if last %}
+        {% set last_workout, summary = last %}
+        Last time,
+        <a href="{{ url_for('history_detail', workout_id=last_workout.id) }}"
+           class="font-medium text-indigo-700 underline-offset-2 hover:underline dark:text-indigo-300"><time
+           datetime="{{ last_workout.started_at.isoformat() }}Z" data-local="date">{{ last_workout.started_at | day_label }}</time></a>:
+        <span class="font-medium text-stone-700 dark:text-stone-200">{{ summary }}</span>
+      {% else %}
+        First time logging this.
+      {% endif %}
+    </p>
+  {% endif %}
+
   {% if we.sets %}
     <div aria-hidden="true"
          class="mt-2 grid grid-cols-[2rem_1fr_1fr_3rem_2.75rem] gap-2 px-1 text-center text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">

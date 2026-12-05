@@ -58,6 +58,7 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `templates/exercises_archived.html` | Your archived custom exercises; restore happens on each one's detail page. |
 | `templates/workout.html` | Active workout screen; `workout_add.html` is its exercise picker. |
 | `templates/_workout_exercises.html`, `_workout_exercise.html`, `_set_row.html` | Swap targets for the workout screen and history detail: whole list (remove exercise), one card (add / delete set), one row (rejected edit). `workout.is_open` picks `/workouts/…` vs `/history/…` routes. All requests share `hx-sync="#workout-exercises:queue all"`. |
+| `last_session()` / `_recent_sessions()` / `_format_sets()` in `app.py` | "Last time" on open-workout cards (a Jinja global, cached per request in `g`) and recent sessions on the exercise page. "Last" means the newest finished workout by `started_at`, History's order. Reuse `_format_sets()` anywhere sets are summarized in one line. |
 | `templates/history.html`, `history_detail.html` | Past workouts. Times are UTC in the DB; use `<time datetime="…Z" data-local="date\|time">` and `base.html` rewrites them to local time. |
 | `templates/` | Jinja. `_partial.html` files will be htmx swap targets. |
 | `assets/css/app.css` | Tailwind entry; compiled to `static/css/app.css` (committed). |

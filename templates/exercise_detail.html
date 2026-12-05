@@ -91,6 +91,29 @@
     </div>
   </dl>
 
+  <section id="recent-sessions" class="mt-6" aria-labelledby="recent-sessions-heading">
+    <h2 id="recent-sessions-heading"
+        class="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Your recent sessions</h2>
+    {% if sessions %}
+      <ul class="divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
+        {% for w, summary in sessions %}
+          <li>
+            <a href="{{ url_for('history_detail', workout_id=w.id) }}"
+               class="flex min-h-[3.5rem] flex-col justify-center px-4 py-3 transition active:bg-stone-100 dark:active:bg-stone-800">
+              <time datetime="{{ w.started_at.isoformat() }}Z" data-local="date"
+                    class="text-sm text-stone-500 dark:text-stone-400">{{ w.started_at | day_label }}</time>
+              <span class="font-medium">{{ summary }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-5 text-center text-sm text-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">
+        You haven't logged this yet.
+      </p>
+    {% endif %}
+  </section>
+
   {% if is_own and not exercise.is_archived %}
     {% set verb = "Archive" if logged_sets else "Delete" %}
     {% set confirm_text = verb ~ " " ~ exercise.name ~ "?" ~ ("" if logged_sets else " This can't be undone.") %}

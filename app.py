@@ -16,7 +16,7 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
-from flask import Flask, abort, flash, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import event, inspect as sa_inspect, text
 from sqlalchemy.exc import IntegrityError
@@ -33,7 +33,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "2B"
+APP_PHASE = "3A"
 
 # Tailwind indigo-600 and stone-50: the brand color and the light page
 # background, so the install splash matches the first painted frame.
@@ -42,6 +42,7 @@ MANIFEST_BACKGROUND_COLOR = "#fafaf9"
 
 EXERCISE_SEARCH_MAX_LENGTH = 80
 HISTORY_PAGE_SIZE = 20
+RECENT_SESSIONS_SHOWN = 5
 WEIGHT_MAX = 2000
 REPS_MAX = 999
 
@@ -168,6 +169,7 @@ def create_app() -> Flask:
     app.jinja_env.filters["duration"] = _format_duration
     app.jinja_env.filters["day_label"] = _day_label
     app.jinja_env.globals["difficulty_labels"] = exercise_vocab.DIFFICULTY_LABELS
+    app.jinja_env.globals["last_session"] = _last_session
 
     _register_routes(app)
     return app
@@ -339,6 +341,51 @@ def _day_label(when: datetime, now: datetime = None) -> str:
     now = now or datetime.utcnow()
     label = f"{when:%a, %b} {when.day}"
     return label if when.year == now.year else f"{label}, {when.year}"
+
+
+def _format_sets(sets, weight_is_optional: bool) -> str:
+    """'175 lb × 8, 8, 7' — consecutive sets at the same weight share one
+    weight; a change of weight starts a new group after ' · '. Rep-progressed
+    moves show 'BW' with no weight and '+25 lb' with added load."""
+    groups = []
+    for s in sets:
+        key = (s.weight, s.unit)
+        if groups and groups[-1][0] == key:
+            groups[-1][1].append(str(s.reps))
+            continue
+        if s.weight is None:
+            load = "BW"
+        else:
+            load = f"{'+' if weight_is_optional else ''}{s.weight:g} {s.unit}"
+        groups.append((key, [str(s.reps)], load))
+    return " · ".join(f"{load} × {', '.join(reps)}" for _, reps, load in groups)
+
+
+def _recent_sessions(user_id: int, exercise: Exercise, limit: int):
+    """[(finished workout, summary)] newest first, in History's order. All
+    of that workout's sets of the exercise count, even across two cards."""
+    workouts = (Workout.query
+                .filter(Workout.user_id == user_id, Workout.finished_at.isnot(None),
+                        Workout.exercises.any(WorkoutExercise.exercise_id == exercise.id))
+                .order_by(Workout.started_at.desc(), Workout.id.desc())
+                .options(selectinload(Workout.exercises).selectinload(WorkoutExercise.sets))
+                .limit(limit)
+                .all())
+    sessions = []
+    for w in workouts:
+        sets = [s for we in w.exercises if we.exercise_id == exercise.id for s in we.sets]
+        sessions.append((w, _format_sets(sets, exercise.weight_is_optional)))
+    return sessions
+
+
+def _last_session(exercise: Exercise):
+    """Template global for exercise cards. Cached per request, since every
+    card of the same exercise asks and htmx swaps re-render cards."""
+    cache = g.setdefault("last_sessions", {})
+    if exercise.id not in cache:
+        found = _recent_sessions(current_user.id, exercise, limit=1)
+        cache[exercise.id] = found[0] if found else None
+    return cache[exercise.id]
 
 
 def _visible_exercises_query(include_archived: bool = False):
@@ -891,8 +938,10 @@ def _register_routes(app: Flask) -> None:
             abort(404)
         is_own = exercise.owner_user_id == current_user.id
         logged_sets = _logged_set_count(exercise) if is_own and not exercise.is_archived else 0
-        return render_template("exercise_detail.html", exercise=exercise, is_own=is_own,
-                               logged_sets=logged_sets)
+        return render_template(
+            "exercise_detail.html", exercise=exercise, is_own=is_own,
+            logged_sets=logged_sets,
+            sessions=_recent_sessions(current_user.id, exercise, RECENT_SESSIONS_SHOWN))
 
     @app.route("/healthz")
     def healthz():

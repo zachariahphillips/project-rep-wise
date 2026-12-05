@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 2B, 2026-12-05):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. 557 pytest tests green. Next is 2C (go live on PythonAnywhere).
+**Current status (Phase 3A, 2026-12-05):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. 585 pytest tests green. Next is 3B (pre-fill from last time).
 
 ---
 
@@ -254,24 +254,43 @@ Shipped:
 - `tests/conftest.py`: `Client` only scrapes CSRF tokens from HTML responses, so tests can fetch images
 - `tests/test_phase_2b.py`: 29 cases
 
-##### 2C — Go live (1 sitting, together)
+**Parked 2026-12-05:** 2C and 2D wait until you want the app on your phone; feature work comes first. 2A and 2B left the repo ready to deploy, so they're still the next deploy steps whenever you pick that back up. Run `scripts/prod_smoke.py` against local gunicorn now and then so the deploy path doesn't rot.
+
+##### 2C — Go live (1 sitting, together) — PARKED
 - You: create the PythonAnywhere account and do the Web-tab clicks. Me: walk through the runbook step by step and debug whatever breaks
 - Run the preflight on the server, Reload, then the smoke test against the live URL
 - Install on your phone from Safari's "Add to Home Screen" and log a real set
 
-##### 2D — Backups (1 sitting)
+##### 2D — Backups (1 sitting) — PARKED
 - Port `scripts/backup_sqlite.py` (online SQLite backup API, so it's safe while the app runs) and schedule it daily on PythonAnywhere
 - Prove a backup restores: restore into a scratch DB and boot the app on it
 - Backup reminder ported from PantryPal if the scheduled task can't cover it
 
 **End state:** RepWise on a public URL, installed on your phone.
 
-### Phase 3 — "Last time" and PRs (1–2 sittings)
+### Phase 3 — "Last time" and PRs (split into three sittings)
 
+##### 3A — "Last time" (1 sitting) — DONE 2026-12-05
 - Each exercise in the active workout shows last session's sets ("Last: 175 × 8, 8, 7")
-- New sets pre-fill from last time's weight and reps
-- PR detection on finish: heaviest weight, best estimated 1RM, most reps at a given weight
-- PR toast + a PR badge in history
+- The exercise page lists your recent sessions
+
+Shipped:
+- Each card in an open workout shows a line under the name, e.g. "Last time, Thu, Dec 3: 50 lb × 10, 10 · 55 lb × 7". The date links to that workout in History; with no history it says "First time logging this." Hidden on History's own cards
+- "Last time" means your most recent *finished* workout with the exercise, in History's order (`started_at`, then id). It includes all its sets of that exercise, even across two cards. The open workout, other users, and deleted workouts never count
+- `_format_sets()`: consecutive sets at the same weight and unit share one load; any change starts a new group after " · ". Weights show in the unit they were logged in. Rep-progressed moves show `BW` or `+25 lb`
+- The card calls `last_session(exercise)` as a Jinja global, cached per request in `g`, so the line comes back on every htmx swap (add or delete a set, remove an exercise) without each route passing it
+- Exercise page: a "Your recent sessions" section with the newest 5 (`RECENT_SESSIONS_SHOWN`), each linking to History, with an empty state. Archived exercises keep theirs
+- `tests/test_phase_3a.py`: 28 cases. Visual check at 390×844 on a seeded copy of the 1E1 database: first time, weighted, and BW/+load lines, plus the detail list. No horizontal overflow
+
+##### 3B — Pre-fill from last time (1 sitting)
+- Adding an exercise to a workout creates as many rows as last time, showing last time's numbers as ghost values (placeholders), not real values
+- Ticking Done on an untouched row saves the ghost values; typing over them saves what you typed; untouched rows are dropped on finish like blank ones are today
+- Doesn't change what "logged" means (`WorkoutSet.is_logged`) or the finish rules
+
+##### 3C — PRs (1 sitting)
+- Pure-Python records module: heaviest weight, best estimated 1RM (Epley), most reps at a given weight. Compared across lb and kg, so a unit switch can't fake a PR. Rep-progressed moves only get rep PRs
+- Detected on finish against your prior history; a "New PR" flash plus PR badges in History
+- Derived from `workout_sets` at query time (see Data model); no cache table yet
 
 **End state:** the app is noticeably better than a notes app.
 
