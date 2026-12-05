@@ -6,6 +6,7 @@ See PLAN.md for the roadmap.
 """
 from __future__ import annotations
 
+import json
 import logging
 import math
 import os
@@ -32,7 +33,12 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "2A"
+APP_PHASE = "2B"
+
+# Tailwind indigo-600 and stone-50: the brand color and the light page
+# background, so the install splash matches the first painted frame.
+THEME_COLOR = "#4f46e5"
+MANIFEST_BACKGROUND_COLOR = "#fafaf9"
 
 EXERCISE_SEARCH_MAX_LENGTH = 80
 HISTORY_PAGE_SIZE = 20
@@ -900,6 +906,39 @@ def _register_routes(app: Flask) -> None:
                 "database": "unavailable",
             }, 503
         return {"status": "ok", "phase": APP_PHASE}
+
+    # --- Installable app ----------------------------------------------------
+
+    @app.route("/site.webmanifest")
+    def webmanifest():
+        def icon(filename, size, purpose="any"):
+            return {"src": url_for("static", filename=f"icons/{filename}"),
+                    "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
+
+        manifest = {
+            "id": "/today",
+            "name": "RepWise",
+            "short_name": "RepWise",
+            "description": "Build a training plan from your goals and log your lifts.",
+            "start_url": "/today",
+            "scope": "/",
+            "display": "standalone",
+            "orientation": "portrait",
+            "background_color": MANIFEST_BACKGROUND_COLOR,
+            "theme_color": THEME_COLOR,
+            "icons": [
+                icon("icon-192.png", 192),
+                icon("icon-512.png", 512),
+                icon("icon-maskable-512.png", 512, "maskable"),
+            ],
+        }
+        return app.response_class(json.dumps(manifest, indent=2),
+                                  mimetype="application/manifest+json")
+
+    @app.route("/favicon.ico")
+    def favicon():
+        # Browsers request this path regardless of <link rel="icon">.
+        return redirect(url_for("static", filename="icons/icon-32.png"), code=301)
 
 
 app = create_app()

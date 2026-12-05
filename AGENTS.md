@@ -61,6 +61,7 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `templates/history.html`, `history_detail.html` | Past workouts. Times are UTC in the DB; use `<time datetime="…Z" data-local="date\|time">` and `base.html` rewrites them to local time. |
 | `templates/` | Jinja. `_partial.html` files will be htmx swap targets. |
 | `assets/css/app.css` | Tailwind entry; compiled to `static/css/app.css` (committed). |
+| `scripts/make_icons.py`, `static/icons/` | App icons and favicon, generated from one set of shapes in pure Python. Edit the script and rerun it; never hand-edit the PNGs (tests compare them to the generator's pixels). The manifest is the `webmanifest` route in `app.py`. |
 | `pythonanywhere_wsgi.py.example` | Template for the PythonAnywhere WSGI file. Loads `.env` before its defaults (order is test-enforced). |
 | `scripts/pythonanywhere_preflight.py` | Run on the server before every Reload; exits 1 on setup mistakes. New required env vars or files belong here too. |
 | `scripts/prod_smoke.py` | Real-HTTP smoke run against local gunicorn or the live URL (`<username>` works). `tests/test_phase_2a.py` runs it against a live server, so if you change a route, form field, or flash message it relies on, update the script. |

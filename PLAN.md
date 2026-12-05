@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 2A, 2026-12-04):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. 528 pytest tests green. Next is 2B (installable app).
+**Current status (Phase 2B, 2026-12-05):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. 557 pytest tests green. Next is 2C (go live on PythonAnywhere).
 
 ---
 
@@ -242,9 +242,17 @@ Shipped:
 - `data/` and `backups/` gitignored
 - `tests/test_phase_2a.py`: 47 cases
 
-##### 2B — Installable app (1 sitting, code only)
+##### 2B — Installable app (1 sitting, code only) — DONE 2026-12-05
 - `site.webmanifest` (standalone, theme color, start URL `/today`), 192 / 512 / maskable icons, `apple-touch-icon`, iOS status-bar meta tags
 - Check it in the browser at phone size; offline support is still Phase 8
+
+Shipped:
+- `/site.webmanifest` is a route, not a static file, so it's served as `application/manifest+json` and icon URLs come from `url_for`. Fields: standalone, portrait, `id` and `start_url` `/today` (signed out, that goes to login and back), scope `/`, theme indigo-600, background stone-50 (`THEME_COLOR` and `MANIFEST_BACKGROUND_COLOR` in `app.py`)
+- Icons: a white dumbbell on indigo, drawn by `scripts/make_icons.py` in pure Python (no Pillow) from one set of shapes into 192 and 512 rounded "any" icons, a full-bleed maskable 512 with the mark inside the 40% safe circle, a full-bleed 180 `apple-touch-icon` (iOS paints transparency black), a 32 favicon, and `favicon.svg`. Tests check the committed files match the generator pixel for pixel
+- `base.html` head: manifest, SVG and PNG favicons, `apple-touch-icon`, `mobile-web-app-capable`, `application-name`, and status-bar style `default`. `black-translucent` would slide the header under the iOS status bar, since the header has no top safe-area padding. `/favicon.ico` 301s to the 32 icon
+- Chrome DevTools: `Page.getAppManifest` reports no errors and `Page.getInstallabilityErrors` reports none. The real Add to Home Screen on iOS happens in 2C
+- `tests/conftest.py`: `Client` only scrapes CSRF tokens from HTML responses, so tests can fetch images
+- `tests/test_phase_2b.py`: 29 cases
 
 ##### 2C — Go live (1 sitting, together)
 - You: create the PythonAnywhere account and do the Web-tab clicks. Me: walk through the runbook step by step and debug whatever breaks

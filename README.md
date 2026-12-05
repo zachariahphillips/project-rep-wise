@@ -27,6 +27,10 @@ npm run build:css                 # or: npm run watch:css
 The compiled `static/css/app.css` is committed, so the server never needs
 Node. Rebuild and commit it whenever templates change.
 
+App icons are generated, not drawn by hand. To change them, edit
+`scripts/make_icons.py`, then run `python scripts/make_icons.py` and commit
+`static/icons/`.
+
 ## Deploy to PythonAnywhere
 
 RepWise runs on one free PythonAnywhere web app: one virtualenv, one SQLite
@@ -159,6 +163,12 @@ DATABASE_URL=sqlite:////tmp/repwise-prod-smoke.sqlite3 FLASK_SECRET_KEY=smoke \
 ```
 
 Keep `--workers 1`, because SQLite allows only one writer.
+
+### Install on your phone
+
+Open `https://<your-pythonanywhere-username>.pythonanywhere.com` in Safari,
+tap **Share**, then **Add to Home Screen**. It opens full screen on Today,
+with the RepWise icon and name. On Android, use Chrome's **Install app**.
 
 ### Redeploys
 

@@ -57,10 +57,15 @@ class Client:
         if m:
             self._token = m.group(1)
 
+    def _scrape_response(self, resp) -> None:
+        # Binary responses (icons) have no token and don't decode as text.
+        if resp.mimetype == "text/html":
+            self._scrape_token(resp.get_data(as_text=True))
+
     def _ensure_token(self) -> None:
         if self._token is None:
             resp = self._c.get(self.TOKEN_SOURCE_PATH)
-            self._scrape_token(resp.get_data(as_text=True))
+            self._scrape_response(resp)
 
     def _headers(self, htmx: bool) -> dict:
         if not htmx:
@@ -78,24 +83,24 @@ class Client:
     def get(self, path: str, *, htmx: bool = False, follow_redirects: bool = False):
         resp = self._c.get(path, headers=self._headers(htmx),
                            follow_redirects=follow_redirects)
-        self._scrape_token(resp.get_data(as_text=True))
+        self._scrape_response(resp)
         return resp
 
     def post(self, path: str, *, data: Optional[dict] = None, htmx: bool = False,
              follow_redirects: bool = False):
         resp = self._c.post(path, data=self._body(data), headers=self._headers(htmx),
                             follow_redirects=follow_redirects)
-        self._scrape_token(resp.get_data(as_text=True))
+        self._scrape_response(resp)
         return resp
 
     def put(self, path: str, *, data: Optional[dict] = None, htmx: bool = True):
         resp = self._c.put(path, data=self._body(data), headers=self._headers(htmx))
-        self._scrape_token(resp.get_data(as_text=True))
+        self._scrape_response(resp)
         return resp
 
     def delete(self, path: str, *, htmx: bool = True):
         resp = self._c.delete(path, headers=self._headers(htmx))
-        self._scrape_token(resp.get_data(as_text=True))
+        self._scrape_response(resp)
         return resp
 
 
