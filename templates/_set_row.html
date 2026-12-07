@@ -8,8 +8,10 @@
 {% set delete_url = url_for(ep ~ 'set_delete', workout_id=workout.id, set_id=s.id) %}
 {% set weight_value = typed.weight if typed is defined else ("%g" | format(s.weight) if s.weight is not none else "") %}
 {% set reps_value = typed.reps if typed is defined else (s.reps if s.reps is not none else "") %}
+{% set suggest_weight = "%g" | format(s.suggested_weight) if workout.is_open and s.suggested_weight is not none else "" %}
+{% set suggest_reps = s.suggested_reps if workout.is_open and s.suggested_reps is not none else "" %}
 {% set input_class = "h-12 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-2 text-center text-lg font-medium text-stone-900 placeholder:text-stone-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:focus:ring-indigo-900" %}
-<form id="set-{{ s.id }}" method="post" action="{{ update_url }}" novalidate
+<form id="set-{{ s.id }}" data-set-row method="post" action="{{ update_url }}" novalidate
       hx-post="{{ update_url }}" hx-trigger="change, submit"
       hx-target="this" hx-swap="outerHTML"
       hx-sync="#workout-exercises:queue all"
@@ -21,11 +23,13 @@
   <span class="text-center text-sm font-semibold text-stone-500 dark:text-stone-400">{{ number }}</span>
   <input id="set-{{ s.id }}-weight" name="weight" type="text" inputmode="decimal"
          autocomplete="off" value="{{ weight_value }}"
-         placeholder="{{ 'BW' if we.exercise.weight_is_optional else '–' }}"
+         placeholder="{{ suggest_weight or ('BW' if we.exercise.weight_is_optional else '–') }}"
+         {% if suggest_weight %}data-suggested="{{ suggest_weight }}"{% endif %}
          aria-label="Set {{ number }} weight in {{ s.unit }}"
          class="{{ input_class }}" />
   <input id="set-{{ s.id }}-reps" name="reps" type="text" inputmode="numeric"
-         autocomplete="off" value="{{ reps_value }}" placeholder="–"
+         autocomplete="off" value="{{ reps_value }}" placeholder="{{ suggest_reps or '–' }}"
+         {% if suggest_reps %}data-suggested="{{ suggest_reps }}"{% endif %}
          aria-label="Set {{ number }} reps"
          class="{{ input_class }}" />
   <label class="flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl border border-stone-300 text-stone-300 transition has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-600 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-300 dark:border-stone-700 dark:text-stone-600">

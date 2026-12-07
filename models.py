@@ -195,6 +195,11 @@ class WorkoutSet(db.Model):
     reps = db.Column(db.Integer, nullable=True)
     completed = db.Column(db.Boolean, nullable=False, default=False)
     is_warmup = db.Column(db.Boolean, nullable=False, default=False)
+    # Shown greyed out (last time's numbers, or the row above). They only
+    # become weight/reps when the row is touched, so a row you skipped is
+    # still blank and dropped on finish.
+    suggested_weight = db.Column(db.Float, nullable=True)
+    suggested_reps = db.Column(db.Integer, nullable=True)
     logged_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     @property

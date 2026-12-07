@@ -115,6 +115,13 @@ Bump `APP_PHASE` in `app.py` when a phase ships.
   column to an existing table: add it to the model *and* append it to
   `ADDED_COLUMNS` in `app.py`, which runs an idempotent `ALTER TABLE` on boot.
   New columns must be nullable or have a SQL default.
+- **Suggested set values** (`suggested_weight` / `suggested_reps`) are
+  not logged values. Touching a row adopts them for blank fields, in two
+  places that must agree: `_save_set()` and the `htmx:configRequest`
+  listener in `base.html` (forms marked `data-set-row`, inputs with
+  `data-suggested`). Change both or neither. Anything that pre-loads sets
+  (templates, plans) should fill suggestions, not `weight`/`reps`, or
+  skipped rows get saved.
 - **Archived exercises** (`archived_at`) must stay out of anything that
   offers exercises to pick: use `_visible_exercises_query()`, which excludes
   them unless `include_archived=True`.

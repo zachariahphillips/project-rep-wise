@@ -33,7 +33,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "3A"
+APP_PHASE = "3B"
 
 # Tailwind indigo-600 and stone-50: the brand color and the light page
 # background, so the install splash matches the first painted frame.
@@ -82,6 +82,8 @@ def _configure_sqlite_journal_mode(dbapi_connection, _connection_record) -> None
 # these added explicitly. Append only; never edit or reorder.
 ADDED_COLUMNS = (
     ("exercises", "archived_at", "DATETIME"),
+    ("workout_sets", "suggested_weight", "FLOAT"),
+    ("workout_sets", "suggested_reps", "INTEGER"),
 )
 
 
@@ -294,6 +296,17 @@ def _save_set(workout: Workout, s: WorkoutSet):
     weight, weight_error = _parse_weight(request.form.get("weight"))
     reps, reps_error = _parse_reps(request.form.get("reps"))
     error = weight_error or reps_error
+    completed = bool(request.form.get("completed"))
+    # Touching a row (typing in it or ticking Done) adopts its suggestions
+    # for whatever is still blank. base.html does the same in the browser
+    # before htmx sends, so the inputs show it without a swap; this covers
+    # no-JS posts.
+    touched = weight is not None or reps is not None or completed
+    if workout.is_open and not error and touched:
+        if weight is None:
+            weight = s.suggested_weight
+        if reps is None:
+            reps = s.suggested_reps
     if not error and not workout.is_open:
         if not reps:
             error = "Enter reps, or delete the set."
@@ -311,7 +324,7 @@ def _save_set(workout: Workout, s: WorkoutSet):
         flash(error, "error")
         return redirect(back_url)
     s.weight, s.reps = weight, reps
-    s.completed = bool(request.form.get("completed"))
+    s.completed = completed
     if workout.is_open:
         s.logged_at = datetime.utcnow()
     db.session.commit()
@@ -361,9 +374,9 @@ def _format_sets(sets, weight_is_optional: bool) -> str:
     return " · ".join(f"{load} × {', '.join(reps)}" for _, reps, load in groups)
 
 
-def _recent_sessions(user_id: int, exercise: Exercise, limit: int):
-    """[(finished workout, summary)] newest first, in History's order. All
-    of that workout's sets of the exercise count, even across two cards."""
+def _recent_workouts(user_id: int, exercise: Exercise, limit: int):
+    """[(finished workout, its sets of the exercise)] newest first, in
+    History's order. All of a workout's sets count, even across two cards."""
     workouts = (Workout.query
                 .filter(Workout.user_id == user_id, Workout.finished_at.isnot(None),
                         Workout.exercises.any(WorkoutExercise.exercise_id == exercise.id))
@@ -371,11 +384,14 @@ def _recent_sessions(user_id: int, exercise: Exercise, limit: int):
                 .options(selectinload(Workout.exercises).selectinload(WorkoutExercise.sets))
                 .limit(limit)
                 .all())
-    sessions = []
-    for w in workouts:
-        sets = [s for we in w.exercises if we.exercise_id == exercise.id for s in we.sets]
-        sessions.append((w, _format_sets(sets, exercise.weight_is_optional)))
-    return sessions
+    return [(w, [s for we in w.exercises if we.exercise_id == exercise.id for s in we.sets])
+            for w in workouts]
+
+
+def _recent_sessions(user_id: int, exercise: Exercise, limit: int):
+    """[(finished workout, one-line summary)] newest first."""
+    return [(w, _format_sets(sets, exercise.weight_is_optional))
+            for w, sets in _recent_workouts(user_id, exercise, limit)]
 
 
 def _last_session(exercise: Exercise):
@@ -541,10 +557,27 @@ def _add_to_workout(workout: Workout, exercise: Exercise) -> WorkoutExercise:
         exercise=exercise,
         position=max((x.position for x in workout.exercises), default=-1) + 1,
     )
-    # One blank set so the first row is ready to type into.
-    we.sets.append(WorkoutSet(position=0, unit=current_user.unit_pref))
+    # A brand-new custom exercise has no id or history yet, and querying
+    # would autoflush it outside the caller's IntegrityError handling.
+    last = _recent_workouts(current_user.id, exercise, 1) if exercise.id else []
+    if last:
+        for i, prev in enumerate(last[0][1]):
+            we.sets.append(WorkoutSet(position=i, unit=prev.unit,
+                                      suggested_weight=prev.weight,
+                                      suggested_reps=prev.reps))
+    else:
+        # One blank set so the first row is ready to type into.
+        we.sets.append(WorkoutSet(position=0, unit=current_user.unit_pref))
     workout.exercises.append(we)
     return we
+
+
+def _suggestion_after(prev: WorkoutSet):
+    """(weight, reps) to suggest for a set added after `prev`: what was
+    entered if anything was, otherwise what was suggested for it."""
+    if prev.weight is not None or prev.reps is not None:
+        return prev.weight, prev.reps
+    return prev.suggested_weight, prev.suggested_reps
 
 
 def _register_routes(app: Flask) -> None:
@@ -710,11 +743,12 @@ def _register_routes(app: Flask) -> None:
         workout = _get_open_workout_or_404(workout_id)
         we = _get_workout_exercise_or_404(workout, we_id)
         last = we.sets[-1] if we.sets else None
+        suggested_weight, suggested_reps = _suggestion_after(last) if last else (None, None)
         we.sets.append(WorkoutSet(
             position=(last.position + 1) if last else 0,
             unit=last.unit if last else current_user.unit_pref,
-            weight=last.weight if last else None,
-            reps=last.reps if last else None,
+            suggested_weight=suggested_weight,
+            suggested_reps=suggested_reps,
         ))
         db.session.commit()
         if _is_htmx():

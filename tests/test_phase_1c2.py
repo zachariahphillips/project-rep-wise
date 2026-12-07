@@ -164,13 +164,16 @@ class TestAddExercise:
 
 
 class TestAddSet:
-    def test_add_set_copies_the_previous_set(self, app, alice, workout):
-        """The next set is usually the same weight and reps, so it's prefilled."""
+    def test_add_set_suggests_the_previous_set(self, app, alice, workout):
+        """The next set is usually the same weight and reps, so they're
+        suggested (Phase 3B: greyed out, not saved until the row is touched;
+        it used to copy them as real values, so a skipped row was kept)."""
         we_id, set_id = _add_exercise(app, alice, workout, "barbell-back-squat")
         _update(alice, workout, set_id, "185", "5", completed=True)
         resp = alice.post(f"/workouts/{workout}/exercises/{we_id}/sets", htmx=True)
         assert resp.status_code == 200
-        assert _sets(app, we_id) == [(185, 5, True, "lb"), (185, 5, False, "lb")]
+        assert _sets(app, we_id) == [(185, 5, True, "lb"), (None, None, False, "lb")]
+        assert 'placeholder="185"' in _body(resp) and 'placeholder="5"' in _body(resp)
         body = _body(resp)
         assert body.startswith(f'<article id="workout-exercise-{we_id}"')
         assert body.count('name="weight"') == 2
@@ -422,6 +425,9 @@ class TestEndToEnd:
         squat, s1 = _add_exercise(app, alice, workout, "barbell-back-squat")
         _update(alice, workout, s1, "185", "5", completed=True)
         alice.post(f"/workouts/{workout}/exercises/{squat}/sets", htmx=True)
+        # 3B: the added set only suggests 185 × 5; ticking Done saves it.
+        s2 = _set_ids(app, squat)[-1]
+        _update(alice, workout, s2, "", "", completed=True)
         _, p1 = _add_exercise(app, alice, workout, "pull-up")
         _update(alice, workout, p1, "", "8")
         _add_exercise(app, alice, workout, "overhead-press")  # left blank

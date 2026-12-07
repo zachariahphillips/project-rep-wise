@@ -30,6 +30,24 @@
       if (meta) event.detail.headers['X-CSRFToken'] = meta.content;
     });
 
+    // Greyed-out set values (last time's, or the row above) become real
+    // when the row is touched: typed in or ticked Done. Mirrors
+    // _save_set() so the row needs no swap to show it.
+    document.addEventListener('htmx:configRequest', (event) => {
+      const form = event.detail.elt;
+      if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-set-row')) return;
+      const fields = [...form.querySelectorAll('input[name="weight"], input[name="reps"]')];
+      const typed = fields.some((input) => input.value.trim());
+      const done = form.querySelector('input[name="completed"]')?.checked;
+      if (!typed && !done) return;
+      fields.forEach((input) => {
+        if (!input.value.trim() && input.dataset.suggested) {
+          input.value = input.dataset.suggested;
+          event.detail.parameters[input.name] = input.value;
+        }
+      });
+    });
+
     // Times are stored in UTC; the server renders a UTC fallback and this
     // rewrites <time data-local="date|time"> in the device's timezone.
     function localizeTimes(root) {
