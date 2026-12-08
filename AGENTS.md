@@ -59,6 +59,7 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `templates/workout.html` | Active workout screen; `workout_add.html` is its exercise picker. |
 | `templates/_workout_exercises.html`, `_workout_exercise.html`, `_set_row.html` | Swap targets for the workout screen and history detail: whole list (remove exercise), one card (add / delete set), one row (rejected edit). `workout.is_open` picks `/workouts/…` vs `/history/…` routes. All requests share `hx-sync="#workout-exercises:queue all"`. |
 | `last_session()` / `_recent_sessions()` / `_format_sets()` in `app.py` | "Last time" on open-workout cards (a Jinja global, cached per request in `g`) and recent sessions on the exercise page. "Last" means the newest finished workout by `started_at`, History's order. Reuse `_format_sets()` anywhere sets are summarized in one line. |
+| `records.py` | Pure-Python PR rules (heaviest, Epley e1RM up to 12 reps, rep PRs at that weight or heavier), compared in lb. No Flask or DB imports (test-enforced). `_pr_index()` in `app.py` feeds it every finished workout in History's order; `workout_prs(workout)` is the per-request-cached Jinja global the templates use. |
 | `templates/history.html`, `history_detail.html` | Past workouts. Times are UTC in the DB; use `<time datetime="…Z" data-local="date\|time">` and `base.html` rewrites them to local time. |
 | `templates/` | Jinja. `_partial.html` files will be htmx swap targets. |
 | `assets/css/app.css` | Tailwind entry; compiled to `static/css/app.css` (committed). |
@@ -122,6 +123,10 @@ Bump `APP_PHASE` in `app.py` when a phase ships.
   `data-suggested`). Change both or neither. Anything that pre-loads sets
   (templates, plans) should fill suggestions, not `weight`/`reps`, or
   skipped rows get saved.
+- **PRs are derived, never stored.** Each finished workout competes only
+  with earlier ones by `started_at`, so editing or deleting history (or
+  backdating) moves PRs. Don't add a PR flag column; if this gets slow,
+  cache per request or add a derived table rebuilt from `workout_sets`.
 - **Archived exercises** (`archived_at`) must stay out of anything that
   offers exercises to pick: use `_visible_exercises_query()`, which excludes
   them unless `include_archived=True`.

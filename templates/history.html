@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import pr_badge %}
 
 {% block title %}History · RepWise{% endblock %}
 
@@ -19,8 +20,10 @@
                     class="font-semibold">{{ w.started_at | day_label }}</time>
               <span class="shrink-0 text-sm text-stone-500 dark:text-stone-400">{{ w.duration | duration }}</span>
             </div>
-            <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
-              {{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }} · {{ n_sets }} set{{ "" if n_sets == 1 else "s" }}
+            {% set n_prs = workout_prs(w).values() | map("length") | sum %}
+            <p class="mt-1 flex items-center gap-2 text-sm text-stone-500 dark:text-stone-400">
+              <span>{{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }} · {{ n_sets }} set{{ "" if n_sets == 1 else "s" }}</span>
+              {% if n_prs %}{{ pr_badge(n_prs ~ " PR" ~ ("" if n_prs == 1 else "s")) }}{% endif %}
             </p>
             <p class="mt-1 truncate text-sm">{{ w.exercises | map(attribute='exercise.name') | join(', ') }}</p>
           </a>

@@ -1,5 +1,6 @@
 {# One exercise card; swapped whole when a set is added or deleted. In a
    finished workout (history) only set edits and deletes are offered. #}
+{% from "_macros.html" import pr_badge %}
 {% set unit = we.sets[0].unit if we.sets else current_user.unit_pref %}
 <article id="workout-exercise-{{ we.id }}"
          class="rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
@@ -19,6 +20,18 @@
       </form>
     {% endif %}
   </div>
+
+  {% if not workout.is_open %}
+    {# PRs belong to the exercise, not the card: show them once, on its first card. #}
+    {% set prs = workout_prs(workout).get(we.exercise_id) %}
+    {% set first_card = workout.exercises | selectattr("exercise_id", "equalto", we.exercise_id) | first %}
+    {% if prs and first_card.id == we.id %}
+      <p id="prs-{{ we.id }}" class="-mt-1 flex items-start gap-2 text-sm font-medium text-amber-800 dark:text-amber-300">
+        {{ pr_badge() }}
+        <span>{{ prs | map(attribute="label") | join(" · ") }}</span>
+      </p>
+    {% endif %}
+  {% endif %}
 
   {% if workout.is_open %}
     {% set last = last_session(we.exercise) %}

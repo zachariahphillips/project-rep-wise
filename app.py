@@ -24,6 +24,7 @@ from sqlalchemy.orm import selectinload
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import exercise_vocab
+import records
 from extensions import csrf, db, login_manager
 from forms import CUSTOM_EXERCISE_NAME_MAX, CustomExerciseForm, LoginForm, SignupForm
 from models import Exercise, User, Workout, WorkoutExercise, WorkoutSet
@@ -33,7 +34,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "3B"
+APP_PHASE = "3C"
 
 # Tailwind indigo-600 and stone-50: the brand color and the light page
 # background, so the install splash matches the first painted frame.
@@ -172,6 +173,7 @@ def create_app() -> Flask:
     app.jinja_env.filters["day_label"] = _day_label
     app.jinja_env.globals["difficulty_labels"] = exercise_vocab.DIFFICULTY_LABELS
     app.jinja_env.globals["last_session"] = _last_session
+    app.jinja_env.globals["workout_prs"] = _workout_prs
 
     _register_routes(app)
     return app
@@ -402,6 +404,42 @@ def _last_session(exercise: Exercise):
         found = _recent_sessions(current_user.id, exercise, limit=1)
         cache[exercise.id] = found[0] if found else None
     return cache[exercise.id]
+
+
+def _pr_index(user_id: int):
+    """{workout_id: {exercise_id: [PR]}} over all of the user's finished
+    workouts. Derived on every call (no cache table yet; see PLAN.md), in
+    History's order so a workout only competes with ones before it."""
+    workouts = (Workout.query
+                .filter(Workout.user_id == user_id, Workout.finished_at.isnot(None))
+                .order_by(Workout.started_at, Workout.id)
+                .options(selectinload(Workout.exercises).selectinload(WorkoutExercise.sets),
+                         selectinload(Workout.exercises).joinedload(WorkoutExercise.exercise))
+                .all())
+    sessions = []
+    for w in workouts:
+        by_exercise = {}
+        for we in w.exercises:
+            by_exercise.setdefault(we.exercise_id, (we.exercise, []))[1].extend(
+                records.LoggedSet(s.weight, s.unit, s.reps) for s in we.sets if not s.is_warmup)
+        sessions.extend(records.Session(w.id, exercise.id, exercise.weight_is_optional, sets)
+                        for exercise, sets in by_exercise.values())
+    return records.find_prs(sessions)
+
+
+def _workout_prs(workout: Workout) -> dict:
+    """Template global: {exercise_id: [PR]} for a finished workout, computed
+    once per request however many cards and list rows ask."""
+    if "pr_index" not in g:
+        g.pr_index = _pr_index(current_user.id)
+    return g.pr_index.get(workout.id, {})
+
+
+def _pr_flash(workout: Workout, prs: dict) -> str:
+    names = {we.exercise_id: we.exercise.name for we in workout.exercises}
+    parts = [f"{names[exercise_id]}: {', '.join(pr.label for pr in found)}"
+             for exercise_id, found in prs.items()]
+    return "New PR! " + ". ".join(parts) + "."
 
 
 def _visible_exercises_query(include_archived: bool = False):
@@ -692,6 +730,9 @@ def _register_routes(app: Flask) -> None:
             f"{kept} set{'s' if kept != 1 else ''}.",
             "success",
         )
+        prs = _pr_index(current_user.id).get(workout.id)
+        if prs:
+            flash(_pr_flash(workout, prs), "pr")
         return redirect(url_for("today"))
 
     @app.route("/workouts/<int:workout_id>/discard", methods=["POST"])

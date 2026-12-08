@@ -9,6 +9,10 @@
   </div>
 {% endmacro %}
 
+{% macro pr_badge(text="PR") %}
+  <span class="inline-flex shrink-0 items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900 dark:text-amber-100">{{ text }}</span>
+{%- endmacro %}
+
 {% macro custom_badge() %}
   <span class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">Custom</span>
 {% endmacro %}

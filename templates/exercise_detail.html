@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import custom_badge %}
+{% from "_macros.html" import custom_badge, pr_badge %}
 
 {% block title %}{{ exercise.name }} · RepWise{% endblock %}
 
@@ -100,9 +100,16 @@
           <li>
             <a href="{{ url_for('history_detail', workout_id=w.id) }}"
                class="flex min-h-[3.5rem] flex-col justify-center px-4 py-3 transition active:bg-stone-100 dark:active:bg-stone-800">
-              <time datetime="{{ w.started_at.isoformat() }}Z" data-local="date"
-                    class="text-sm text-stone-500 dark:text-stone-400">{{ w.started_at | day_label }}</time>
+              {% set prs = workout_prs(w).get(exercise.id) %}
+              <span class="flex items-center gap-2">
+                <time datetime="{{ w.started_at.isoformat() }}Z" data-local="date"
+                      class="text-sm text-stone-500 dark:text-stone-400">{{ w.started_at | day_label }}</time>
+                {% if prs %}{{ pr_badge() }}{% endif %}
+              </span>
               <span class="font-medium">{{ summary }}</span>
+              {% if prs %}
+                <span class="text-sm font-medium text-amber-800 dark:text-amber-300">{{ prs | map(attribute="label") | join(" · ") }}</span>
+              {% endif %}
             </a>
           </li>
         {% endfor %}
