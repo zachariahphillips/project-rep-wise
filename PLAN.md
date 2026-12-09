@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 3C, 2026-12-08):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. 634 pytest tests green. Next is 4A (save a workout as a template).
+**Current status (Phase 4A, 2026-12-09):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen. 654 pytest tests green. Next is 4B (start from a template).
 
 ---
 
@@ -315,11 +315,20 @@ Shipped:
 
 This is the data shape the plan generator will produce in Phase 5 (`templates` / `template_exercises` in the Data model).
 
-##### 4A — Save a workout as a template (1 sitting)
+##### 4A — Save a workout as a template (1 sitting) — DONE 2026-12-09
 - `Template` and `TemplateExercise` models, plus a nullable `workouts.template_id` through `ADDED_COLUMNS`
 - "Save as template" on a finished workout in History: you name it, and each exercise becomes a row with its set count and a rep range taken from the reps you logged (fewest to most). Two cards of one exercise stay two rows, in order
 - A Templates screen (reached from Today) lists your templates with their exercises, and lets you rename or delete one. Deleting a template keeps the workouts started from it
 - Archived exercises stay in templates but are marked archived; other users' templates are never visible
+
+Shipped:
+- "Save as template" button on History's workout page opens a name form with a preview ("Goblet Squat 3 × 8–10"). Rows skip warm-ups and sets without reps, and set counts cap at 10 (`TEMPLATE_SETS_MAX`, the 4C editor's limit). `rest_seconds` stays empty until 4C. No weights are stored
+- Names: required, 60 characters max, unique per user ignoring case (rename to your own name in a new case is fine)
+- `/templates` (a "Your templates" button on Today, open workout or not) lists them alphabetically with an empty state pointing to History. Each template's page shows its rows, a rename form, and a Delete button whose confirm text is escaped. Deleting nulls `template_id` on its workouts in app code, since SQLite doesn't enforce the foreign key
+- **Changed 1E3 behavior:** a custom exercise used in any template is archived instead of deleted, even with no logged sets left, so a template never points at a missing exercise. Its page explains why. Archived rows show an "Archived" badge
+- Migration verified on a copy of the 3C visual-check database: the column was added, its 4 workouts kept
+- Visual check at 390×844: saved "Full body A" from the Dec 2 workout and checked the preview, the template page, Today's button, and the list
+- `tests/test_phase_4a.py`: 20 cases. The archive-instead-of-delete and unlink-on-delete guards were mutation-checked
 
 ##### 4B — Start from a template (1 sitting)
 - "Start from template" on Today and on each template creates the open workout with `template_id` set and its exercises in order

@@ -17,6 +17,25 @@
   <span class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">Custom</span>
 {% endmacro %}
 
+{% macro archived_badge() %}
+  <span class="shrink-0 rounded-full bg-stone-200 px-2 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">Archived</span>
+{%- endmacro %}
+
+{# A template's exercises with their targets, e.g. "Goblet Squat  3 × 8–10". #}
+{% macro template_rows(rows) %}
+  <ol class="divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
+    {% for row in rows %}
+      <li class="flex min-h-[3.5rem] items-center justify-between gap-3 px-4 py-3">
+        <span class="flex min-w-0 items-center gap-2">
+          <span class="truncate font-medium">{{ row.exercise.name }}</span>
+          {% if row.exercise.is_archived %}{{ archived_badge() }}{% endif %}
+        </span>
+        <span class="shrink-0 text-sm tabular-nums text-stone-600 dark:text-stone-400">{{ row.target }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+{%- endmacro %}
+
 {% macro primary_button(label) %}
   <button type="submit"
           class="mt-2 inline-flex h-12 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] active:bg-indigo-800 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:ring-offset-2 dark:focus:ring-offset-stone-950">

@@ -122,8 +122,9 @@
   </section>
 
   {% if is_own and not exercise.is_archived %}
-    {% set verb = "Archive" if logged_sets else "Delete" %}
-    {% set confirm_text = verb ~ " " ~ exercise.name ~ "?" ~ ("" if logged_sets else " This can't be undone.") %}
+    {% set in_use = logged_sets or template_uses %}
+    {% set verb = "Archive" if in_use else "Delete" %}
+    {% set confirm_text = verb ~ " " ~ exercise.name ~ "?" ~ ("" if in_use else " This can't be undone.") %}
     {# The name is user input inside inline JS: tojson makes it a safe JS
        string, forceescape makes that safe inside the attribute. #}
     <form id="delete-exercise" action="{{ url_for('exercise_delete', slug=exercise.slug) }}" method="post" class="mt-8"
@@ -136,6 +137,10 @@
       {% if logged_sets %}
         <p class="mt-2 text-center text-sm text-stone-500 dark:text-stone-400">
           You've logged {{ logged_sets }} set{{ "" if logged_sets == 1 else "s" }} of this, so it'll be archived instead of deleted: hidden from your lists, kept in past workouts.
+        </p>
+      {% elif template_uses %}
+        <p class="mt-2 text-center text-sm text-stone-500 dark:text-stone-400">
+          It's in {{ template_uses }} of your templates, so it'll be archived instead of deleted: hidden from your lists, kept in your templates.
         </p>
       {% endif %}
     </form>

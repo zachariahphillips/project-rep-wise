@@ -12,6 +12,7 @@ import exercise_vocab
 from models import DEFAULT_UNIT, UNIT_CHOICES
 
 CUSTOM_EXERCISE_NAME_MAX = 80
+TEMPLATE_NAME_MAX = 60
 
 # "How does it get harder?" -> (increment_lb, increment_kg). The library's
 # two common steps; "reps" means no load to add (bodyweight-style).
@@ -171,3 +172,16 @@ class CustomExerciseForm(FlaskForm):
             "increment_lb": inc_lb,
             "increment_kg": inc_kg,
         }
+
+
+class TemplateNameForm(FlaskForm):
+    name = StringField(
+        "Template name",
+        filters=[_strip],
+        validators=[DataRequired(message="Give it a name."),
+                    Length(max=TEMPLATE_NAME_MAX,
+                           message=f"Keep it under {TEMPLATE_NAME_MAX} characters.")],
+        render_kw={"autocomplete": "off", "placeholder": "e.g. Upper body A",
+                   "maxlength": TEMPLATE_NAME_MAX},
+    )
+    submit = SubmitField("Save template")

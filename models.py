@@ -118,6 +118,11 @@ class Workout(db.Model):
     started_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     finished_at = db.Column(db.DateTime, nullable=True)
     notes = db.Column(db.Text, nullable=True)
+    # The template it was started from. SQLite doesn't enforce the
+    # ON DELETE here, so deleting a template nulls this in app code.
+    template_id = db.Column(
+        db.Integer, db.ForeignKey("templates.id", ondelete="SET NULL"), nullable=True,
+    )
 
     user = db.relationship("User", backref=db.backref("workouts", lazy="dynamic"))
     exercises = db.relationship(
@@ -211,3 +216,51 @@ class WorkoutSet(db.Model):
         if self.weight is None:
             return self.workout_exercise.exercise.weight_is_optional
         return self.weight >= 0
+
+
+class Template(db.Model):
+    """A reusable routine: exercises with target sets and a rep range, no
+    weights. Phase 5's plan generator produces the same shape."""
+    __tablename__ = "templates"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    name = db.Column(db.String(60), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    exercises = db.relationship(
+        "TemplateExercise", backref="template",
+        order_by="TemplateExercise.position",
+        cascade="all, delete-orphan",
+    )
+
+    def __repr__(self) -> str:
+        return f"<Template {self.name!r} (id={self.id})>"
+
+
+class TemplateExercise(db.Model):
+    __tablename__ = "template_exercises"
+
+    id = db.Column(db.Integer, primary_key=True)
+    template_id = db.Column(
+        db.Integer, db.ForeignKey("templates.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    position = db.Column(db.Integer, nullable=False)
+    exercise_id = db.Column(db.Integer, db.ForeignKey("exercises.id"), nullable=False)
+    sets = db.Column(db.Integer, nullable=False)
+    rep_min = db.Column(db.Integer, nullable=False)
+    rep_max = db.Column(db.Integer, nullable=False)
+    rest_seconds = db.Column(db.Integer, nullable=True)
+
+    exercise = db.relationship("Exercise")
+
+    @property
+    def target(self) -> str:
+        """e.g. "3 × 8–10", or "3 × 8" when the range is one number."""
+        reps = (str(self.rep_min) if self.rep_min == self.rep_max
+                else f"{self.rep_min}–{self.rep_max}")
+        return f"{self.sets} × {reps}"

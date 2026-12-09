@@ -26,15 +26,17 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import exercise_vocab
 import records
 from extensions import csrf, db, login_manager
-from forms import CUSTOM_EXERCISE_NAME_MAX, CustomExerciseForm, LoginForm, SignupForm
-from models import Exercise, User, Workout, WorkoutExercise, WorkoutSet
+from forms import (CUSTOM_EXERCISE_NAME_MAX, CustomExerciseForm, LoginForm, SignupForm,
+                   TemplateNameForm)
+from models import (Exercise, Template, TemplateExercise, User, Workout, WorkoutExercise,
+                    WorkoutSet)
 from seed_exercises import seed_exercises
 
 load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "3C"
+APP_PHASE = "4A"
 
 # Tailwind indigo-600 and stone-50: the brand color and the light page
 # background, so the install splash matches the first painted frame.
@@ -46,6 +48,7 @@ HISTORY_PAGE_SIZE = 20
 RECENT_SESSIONS_SHOWN = 5
 WEIGHT_MAX = 2000
 REPS_MAX = 999
+TEMPLATE_SETS_MAX = 10
 
 _PLACEHOLDER_SECRET_KEY = "dev-secret-change-me-in-env"
 
@@ -85,6 +88,7 @@ ADDED_COLUMNS = (
     ("exercises", "archived_at", "DATETIME"),
     ("workout_sets", "suggested_weight", "FLOAT"),
     ("workout_sets", "suggested_reps", "INTEGER"),
+    ("workouts", "template_id", "INTEGER"),
 )
 
 
@@ -618,6 +622,42 @@ def _suggestion_after(prev: WorkoutSet):
     return prev.suggested_weight, prev.suggested_reps
 
 
+def _get_own_template_or_404(template_id: int) -> Template:
+    template = db.session.get(Template, template_id)
+    if template is None or template.user_id != current_user.id:
+        abort(404)
+    return template
+
+
+def _template_name_taken_message(name: str, exclude: Template = None):
+    query = Template.query.filter(Template.user_id == current_user.id,
+                                  db.func.lower(Template.name) == name.lower())
+    if exclude is not None:
+        query = query.filter(Template.id != exclude.id)
+    if query.first() is not None:
+        return f"You already have a template called {name}."
+    return None
+
+
+def _template_rows_from(workout: Workout):
+    """One row per exercise card, in order: its working-set count (capped
+    at TEMPLATE_SETS_MAX) and the fewest to most reps logged. Warm-ups
+    and sets without reps don't count."""
+    rows = []
+    for we in workout.exercises:
+        reps = [s.reps for s in we.sets if not s.is_warmup and s.reps]
+        if reps:
+            rows.append(TemplateExercise(
+                position=len(rows), exercise=we.exercise,
+                sets=min(len(reps), TEMPLATE_SETS_MAX),
+                rep_min=min(reps), rep_max=max(reps)))
+    return rows
+
+
+def _template_use_count(exercise: Exercise) -> int:
+    return TemplateExercise.query.filter_by(exercise_id=exercise.id).count()
+
+
 def _register_routes(app: Flask) -> None:
 
     # --- Public -------------------------------------------------------------
@@ -879,6 +919,75 @@ def _register_routes(app: Flask) -> None:
             return render_template("_workout_exercise.html", workout=workout, we=we)
         return redirect(_history_url(workout, None if exercise_removed else we))
 
+    @app.route("/history/<int:workout_id>/save-template", methods=["GET", "POST"])
+    @login_required
+    def history_save_template(workout_id: int):
+        workout = _get_finished_workout_or_404(workout_id)
+        form = TemplateNameForm()
+        if form.validate_on_submit():
+            name = form.name.data
+            taken = _template_name_taken_message(name)
+            rows = _template_rows_from(workout)
+            if taken:
+                form.name.errors.append(taken)
+            elif not rows:
+                flash("That workout has no sets with reps to save.", "error")
+                return redirect(url_for("history_detail", workout_id=workout.id))
+            else:
+                template = Template(user_id=current_user.id, name=name, exercises=rows)
+                db.session.add(template)
+                db.session.commit()
+                flash(f"Saved template {name}.", "success")
+                return redirect(url_for("template_detail", template_id=template.id))
+        return render_template("template_save.html", form=form, workout=workout,
+                               rows=_template_rows_from(workout))
+
+    # --- Templates ----------------------------------------------------------
+
+    @app.route("/templates")
+    @login_required
+    def templates_list():
+        templates = (Template.query
+                     .filter(Template.user_id == current_user.id)
+                     .order_by(db.func.lower(Template.name), Template.id)
+                     .options(selectinload(Template.exercises)
+                              .joinedload(TemplateExercise.exercise))
+                     .all())
+        return render_template("templates.html", templates=templates)
+
+    @app.route("/templates/<int:template_id>", methods=["GET", "POST"])
+    @login_required
+    def template_detail(template_id: int):
+        """GET shows it; POST renames it."""
+        template = _get_own_template_or_404(template_id)
+        form = TemplateNameForm()
+        if request.method == "GET":
+            form.name.data = template.name
+        elif form.validate_on_submit():
+            taken = _template_name_taken_message(form.name.data, exclude=template)
+            if taken:
+                form.name.errors.append(taken)
+            else:
+                template.name = form.name.data
+                db.session.commit()
+                flash("Renamed.", "success")
+                return redirect(url_for("template_detail", template_id=template.id))
+        return render_template("template_detail.html", template=template, form=form)
+
+    @app.route("/templates/<int:template_id>/delete", methods=["POST"])
+    @login_required
+    def template_delete(template_id: int):
+        template = _get_own_template_or_404(template_id)
+        # Workouts started from it stay, unlinked.
+        Workout.query.filter_by(template_id=template.id).update({"template_id": None})
+        name = template.name
+        db.session.delete(template)
+        db.session.commit()
+        flash(f"Deleted template {name}.", "info")
+        return redirect(url_for("templates_list"))
+
+    # --- Exercises ----------------------------------------------------------
+
     @app.route("/exercises")
     @login_required
     def exercises_list():
@@ -970,12 +1079,12 @@ def _register_routes(app: Flask) -> None:
         if exercise.is_archived:
             abort(404)
         name = exercise.name
-        if _logged_set_count(exercise):
-            # Deleting would rip sets out of past workouts.
+        if _logged_set_count(exercise) or _template_use_count(exercise):
+            # Deleting would rip sets out of past workouts, or rows out of templates.
             exercise.archived_at = datetime.utcnow()
             db.session.commit()
             flash(f"Archived {name}. It's hidden from your lists, "
-                  "and your past workouts keep it.", "info")
+                  "and your past workouts and templates keep it.", "info")
         else:
             # Only unlogged rows remain (e.g. a blank set in an open
             # workout), which Finish would drop anyway.
@@ -1012,10 +1121,12 @@ def _register_routes(app: Flask) -> None:
         if exercise is None:
             abort(404)
         is_own = exercise.owner_user_id == current_user.id
-        logged_sets = _logged_set_count(exercise) if is_own and not exercise.is_archived else 0
+        deletable = is_own and not exercise.is_archived
+        logged_sets = _logged_set_count(exercise) if deletable else 0
+        template_uses = _template_use_count(exercise) if deletable else 0
         return render_template(
             "exercise_detail.html", exercise=exercise, is_own=is_own,
-            logged_sets=logged_sets,
+            logged_sets=logged_sets, template_uses=template_uses,
             sessions=_recent_sessions(current_user.id, exercise, RECENT_SESSIONS_SHOWN))
 
     @app.route("/healthz")

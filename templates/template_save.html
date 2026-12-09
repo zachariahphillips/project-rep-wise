@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import text_field, primary_button, template_rows %}
+
+{% block title %}Save as template · RepWise{% endblock %}
+
+{% block content %}
+<section>
+  <div class="flex items-center justify-between gap-3">
+    <h1 class="text-2xl font-semibold tracking-tight">Save as template</h1>
+    <a href="{{ url_for('history_detail', workout_id=workout.id) }}"
+       class="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800">
+      Cancel
+    </a>
+  </div>
+  <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
+    From your workout on
+    <time datetime="{{ workout.started_at.isoformat() }}Z" data-local="date">{{ workout.started_at | day_label }}</time>.
+    Sets and rep ranges come from what you logged; weights aren't saved.
+  </p>
+
+  <form method="post" novalidate class="mt-6 space-y-6">
+    {{ form.hidden_tag() }}
+    {{ text_field(form.name) }}
+    {% if rows %}
+      <div id="template-preview">
+        <h2 class="mb-2 text-sm font-medium text-stone-800 dark:text-stone-200">It'll have</h2>
+        {{ template_rows(rows) }}
+      </div>
+    {% endif %}
+    {{ primary_button(form.submit.label.text) }}
+  </form>
+</section>
+{% endblock %}
