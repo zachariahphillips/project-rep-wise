@@ -13,6 +13,22 @@
   {% set n_ex = template.exercises | length %}
   <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">{{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }}</p>
 
+  {% if open_workout %}
+    <p id="start-blocked" class="mt-6 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
+      You have a workout in progress.
+      <a href="{{ url_for('workout_active', workout_id=open_workout.id) }}" class="font-semibold underline">Resume it</a>
+      or finish it to start this one.
+    </p>
+  {% else %}
+    <form id="start-template" action="{{ url_for('template_start', template_id=template.id) }}" method="post" class="mt-6">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit"
+              class="inline-flex h-14 w-full items-center justify-center rounded-2xl bg-indigo-600 px-4 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:ring-offset-2 dark:focus:ring-offset-stone-950">
+        Start workout
+      </button>
+    </form>
+  {% endif %}
+
   <div class="mt-6">{{ template_rows(template.exercises) }}</div>
 
   <form id="rename-template" method="post" novalidate class="mt-8 space-y-3">

@@ -36,7 +36,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "4A"
+APP_PHASE = "4B"
 
 # Tailwind indigo-600 and stone-50: the brand color and the light page
 # background, so the install splash matches the first painted frame.
@@ -89,6 +89,9 @@ ADDED_COLUMNS = (
     ("workout_sets", "suggested_weight", "FLOAT"),
     ("workout_sets", "suggested_reps", "INTEGER"),
     ("workouts", "template_id", "INTEGER"),
+    ("workout_exercises", "target_sets", "INTEGER"),
+    ("workout_exercises", "target_rep_min", "INTEGER"),
+    ("workout_exercises", "target_rep_max", "INTEGER"),
 )
 
 
@@ -654,6 +657,39 @@ def _template_rows_from(workout: Workout):
     return rows
 
 
+def _fill_from_template(workout: Workout, template: Template):
+    """Add the template's rows to a saved, empty workout. Every set is a
+    suggestion (the 3B rule): reps at the top of the range, weight and
+    unit from the same set of your last session (its last set if it had
+    fewer). Archived exercises are skipped; returns their names."""
+    skipped = []
+    for row in template.exercises:
+        if row.exercise.is_archived:
+            skipped.append(row.exercise.name)
+            continue
+        last = _recent_workouts(current_user.id, row.exercise, 1)
+        prev = [s for s in last[0][1] if not s.is_warmup] if last else []
+        we = WorkoutExercise(exercise=row.exercise, position=len(workout.exercises),
+                             target_sets=row.sets, target_rep_min=row.rep_min,
+                             target_rep_max=row.rep_max)
+        for i in range(row.sets):
+            p = prev[min(i, len(prev) - 1)] if prev else None
+            we.sets.append(WorkoutSet(
+                position=i, unit=p.unit if p else current_user.unit_pref,
+                suggested_weight=p.weight if p else None, suggested_reps=row.rep_max))
+        workout.exercises.append(we)
+    return skipped
+
+
+def _user_templates():
+    return (Template.query
+            .filter(Template.user_id == current_user.id)
+            .order_by(db.func.lower(Template.name), Template.id)
+            .options(selectinload(Template.exercises)
+                     .joinedload(TemplateExercise.exercise))
+            .all())
+
+
 def _template_use_count(exercise: Exercise) -> int:
     return TemplateExercise.query.filter_by(exercise_id=exercise.id).count()
 
@@ -730,7 +766,9 @@ def _register_routes(app: Flask) -> None:
     @app.route("/today")
     @login_required
     def today():
-        return render_template("today.html", open_workout=_open_workout_for(current_user))
+        open_workout = _open_workout_for(current_user)
+        return render_template("today.html", open_workout=open_workout,
+                               templates=[] if open_workout else _user_templates())
 
     @app.route("/workouts/start", methods=["POST"])
     @login_required
@@ -947,13 +985,7 @@ def _register_routes(app: Flask) -> None:
     @app.route("/templates")
     @login_required
     def templates_list():
-        templates = (Template.query
-                     .filter(Template.user_id == current_user.id)
-                     .order_by(db.func.lower(Template.name), Template.id)
-                     .options(selectinload(Template.exercises)
-                              .joinedload(TemplateExercise.exercise))
-                     .all())
-        return render_template("templates.html", templates=templates)
+        return render_template("templates.html", templates=_user_templates())
 
     @app.route("/templates/<int:template_id>", methods=["GET", "POST"])
     @login_required
@@ -972,7 +1004,39 @@ def _register_routes(app: Flask) -> None:
                 db.session.commit()
                 flash("Renamed.", "success")
                 return redirect(url_for("template_detail", template_id=template.id))
-        return render_template("template_detail.html", template=template, form=form)
+        return render_template("template_detail.html", template=template, form=form,
+                               open_workout=_open_workout_for(current_user))
+
+    @app.route("/templates/<int:template_id>/start", methods=["POST"])
+    @login_required
+    def template_start(template_id: int):
+        template = _get_own_template_or_404(template_id)
+        workout = _open_workout_for(current_user)
+        if workout is not None:
+            flash("You already have a workout in progress. Finish or discard it first.", "info")
+            return redirect(url_for("workout_active", workout_id=workout.id))
+        if not template.exercises:
+            flash("This template has no exercises yet.", "error")
+            return redirect(url_for("template_detail", template_id=template.id))
+        if all(row.exercise.is_archived for row in template.exercises):
+            flash("Every exercise in this template is archived, so there's nothing to start.",
+                  "error")
+            return redirect(url_for("template_detail", template_id=template.id))
+        # Saved before filling: the fill queries history, and an autoflush
+        # there would hit the one-open-workout index outside this handler.
+        workout = Workout(user_id=current_user.id, template_id=template.id)
+        db.session.add(workout)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return redirect(url_for("workout_active",
+                                    workout_id=_open_workout_for(current_user).id))
+        skipped = _fill_from_template(workout, template)
+        db.session.commit()
+        if skipped:
+            flash(f"Skipped {', '.join(skipped)}: archived.", "info")
+        return redirect(url_for("workout_active", workout_id=workout.id))
 
     @app.route("/templates/<int:template_id>/delete", methods=["POST"])
     @login_required

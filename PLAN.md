@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 4A, 2026-12-09):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen. 654 pytest tests green. Next is 4B (start from a template).
+**Current status (Phase 4B, 2026-12-10):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, and 4B starts a workout from one with targets and suggested weights. 678 pytest tests green. Next is 4C (build and edit templates by hand).
 
 ---
 
@@ -330,12 +330,22 @@ Shipped:
 - Visual check at 390×844: saved "Full body A" from the Dec 2 workout and checked the preview, the template page, Today's button, and the list
 - `tests/test_phase_4a.py`: 20 cases. The archive-instead-of-delete and unlink-on-delete guards were mutation-checked
 
-##### 4B — Start from a template (1 sitting)
+##### 4B — Start from a template (1 sitting) — DONE 2026-12-10
 - "Start from template" on Today and on each template creates the open workout with `template_id` set and its exercises in order
 - Each row is a suggestion, not a logged set (the 3B rule): weight from your last session with that exercise, reps at the top of the template's range. Untouched rows are still dropped on finish
 - Each card shows the target ("3 × 8–10") next to "Last time"
 - Starting is blocked while a workout is already open, the same way Start empty is
 - Archived exercises in a template are skipped, with a note saying so
+
+Shipped:
+- Today lists your templates under "Start from a template" (hidden while a workout is open); each template's page has a Start workout button, or a "Resume it" note while one is open. Posting a start anyway redirects to the open workout with a flash and changes nothing
+- `_fill_from_template()`: one card per row with the row's set count. Each set suggests reps at the top of the range, and the weight and unit of the same set in your newest finished session with that exercise (its last set if it had fewer; warm-ups skipped). With no history, only reps are suggested, in your unit
+- The workout is committed before it's filled, so the one-open-workout race is handled where the commit is, not in a history query's autoflush
+- Targets are copied onto `workout_exercises` (`target_sets` / `target_rep_min` / `target_rep_max`, via `ADDED_COLUMNS`) so 4C's edits and deleting the template never rewrite a workout. Cards show "Target 3 × 8–10" above "Last time", in open workouts and History; exercises added by hand have none. The workout header shows the template's name while it exists
+- Archived exercises are skipped with "Skipped X: archived."; a template that's all archived or empty starts nothing
+- Migration verified on a copy of the 4A visual-check database: three columns added, 8 rows kept
+- Visual check at 390×844: started "Full body A" from Today, checked targets, the BW row, and greyed suggestions (confirmed in the database), then the blocked template page
+- `tests/test_phase_4b.py`: 24 cases. Mutation-checked: suggesting the bottom of the range, saving suggestions as real values, and dropping the open-workout block each fail
 
 ##### 4C — Build and edit templates by hand (1 sitting)
 - Create an empty template and add exercises with the existing picker (search and filter chips, custom exercises included)
@@ -524,7 +534,8 @@ workouts
   -- unique open workout per user: (user_id) WHERE finished_at IS NULL
 
 workout_exercises                                   -- 1C1
-  id, workout_id, exercise_id, position
+  id, workout_id, exercise_id, position,
+  target_sets, target_rep_min, target_rep_max       -- 4B: copied from the template, NULL if added by hand
 
 workout_sets
   id, client_id (uuid, unique — for idempotent offline sync), workout_exercise_id,

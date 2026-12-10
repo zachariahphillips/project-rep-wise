@@ -16,6 +16,12 @@ UNIT_CHOICES = ("lb", "kg")
 DEFAULT_UNIT = "lb"
 
 
+def format_target(sets: int, rep_min: int, rep_max: int) -> str:
+    """e.g. "3 × 8–10", or "3 × 8" when the range is one number."""
+    reps = str(rep_min) if rep_min == rep_max else f"{rep_min}–{rep_max}"
+    return f"{sets} × {reps}"
+
+
 class User(UserMixin, db.Model):
     __tablename__ = "users"
 
@@ -125,6 +131,7 @@ class Workout(db.Model):
     )
 
     user = db.relationship("User", backref=db.backref("workouts", lazy="dynamic"))
+    template = db.relationship("Template")
     exercises = db.relationship(
         "WorkoutExercise", backref="workout",
         order_by="WorkoutExercise.position",
@@ -170,6 +177,11 @@ class WorkoutExercise(db.Model):
     )
     exercise_id = db.Column(db.Integer, db.ForeignKey("exercises.id"), nullable=False)
     position = db.Column(db.Integer, nullable=False)
+    # Copied from the template (or plan) it started from, so editing that
+    # later doesn't rewrite this workout. All NULL for exercises added by hand.
+    target_sets = db.Column(db.Integer, nullable=True)
+    target_rep_min = db.Column(db.Integer, nullable=True)
+    target_rep_max = db.Column(db.Integer, nullable=True)
 
     exercise = db.relationship("Exercise")
     sets = db.relationship(
@@ -177,6 +189,12 @@ class WorkoutExercise(db.Model):
         order_by="WorkoutSet.position",
         cascade="all, delete-orphan",
     )
+
+    @property
+    def target(self):
+        if self.target_sets is None:
+            return None
+        return format_target(self.target_sets, self.target_rep_min, self.target_rep_max)
 
 
 class WorkoutSet(db.Model):
@@ -260,7 +278,4 @@ class TemplateExercise(db.Model):
 
     @property
     def target(self) -> str:
-        """e.g. "3 × 8–10", or "3 × 8" when the range is one number."""
-        reps = (str(self.rep_min) if self.rep_min == self.rep_max
-                else f"{self.rep_min}–{self.rep_max}")
-        return f"{self.sets} × {reps}"
+        return format_target(self.sets, self.rep_min, self.rep_max)

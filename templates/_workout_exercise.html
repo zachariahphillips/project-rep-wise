@@ -33,6 +33,12 @@
     {% endif %}
   {% endif %}
 
+  {% if we.target %}
+    <p id="target-{{ we.id }}" class="-mt-1 text-sm text-stone-500 dark:text-stone-400">
+      Target <span class="font-medium text-stone-700 dark:text-stone-200">{{ we.target }}</span>
+    </p>
+  {% endif %}
+
   {% if workout.is_open %}
     {% set last = last_session(we.exercise) %}
     <p id="last-time-{{ we.id }}" class="-mt-1 text-sm text-stone-500 dark:text-stone-400">
