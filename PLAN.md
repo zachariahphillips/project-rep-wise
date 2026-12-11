@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 4C, 2026-12-11):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, 4B starts a workout from one with targets and suggested weights, and 4C builds and edits templates by hand. Phase 4 is complete. 712 pytest tests green. Next is Phase 5 (plan builder).
+**Current status (Phase 4C, 2026-12-11):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, 4B starts a workout from one with targets and suggested weights, and 4C builds and edits templates by hand. Phase 4 is complete. 712 pytest tests green. Next is 5A (goals questionnaire).
 
 ---
 
@@ -364,24 +364,56 @@ Shipped:
 
 **End state:** repeatable routines without retyping.
 
-### Phase 5 — Plan builder v1 (the headline feature, 3–4 sittings)
+### Phase 5 — Plan builder v1 (the headline feature, split into six sittings)
 
-#### 5A — Goals questionnaire
-- Mobile-friendly, one-question-per-screen onboarding (skippable — freeform logging still works)
-- Stores a `TrainingProfile` per user; editable later
-- Short health disclaimer before the first plan ("not medical advice; check with a doctor if you have injuries or conditions")
+Two pure-Python sittings (5B, 5C) sit between the questionnaire and the screens, so the rules can be tested before any UI depends on them. A plan is stored like a template with more structure (`programs` → `program_days` → `program_slots`), and starting a session reuses 4B's fill logic.
 
-#### 5B — Generator engine (pure Python, no Flask imports)
-- `planner/` package: `profile → Program` as a pure function, heavily unit-tested
-- Rules described in "Plan builder rules" below
-- Same inputs always produce the same plan (seeded choice when picking among equally good exercises)
-- Every generated plan stores a snapshot of the inputs + a `rules_version` so old plans stay explainable after the rules change
+Decisions for v1 (change them before 5D if they're wrong):
+- **"Next up" follows the rotation, not the calendar.** Today's session is the plan day after the last one you finished, so a missed day just waits (the Phase 7 missed-day rule, for free). "Week 3 of 8" counts finished sessions ÷ days per week
+- **Plans run 8 weeks** (`programs.weeks`, stored so it can change later)
+- **One active plan per user.** Building a new one marks the old one "abandoned" after a confirm; its workouts stay in History
+- **No automatic weight progression yet.** Suggested weights come from your last session (3B/4B); the progression model is stored on each slot and applied in Phase 7
 
-#### 5C — Plan view + start from plan
-- `/plan`: week-by-week schedule, today's session highlighted, where you are in the cycle
-- "Start today's workout" pre-loads the planned exercises, sets, reps, and suggested weights
-- Swap an exercise for an equivalent one (same movement pattern, allowed equipment)
-- "Why this plan" panel built from templated text explaining each rule that fired (no AI)
+##### 5A — Goals questionnaire (1 sitting)
+- `TrainingProfile` model (one per user): goal, experience, days per week, minutes per session, equipment, limitations
+- `/plan/setup`: one question per screen, a progress indicator, Back on every step, answers kept in the session until the last step saves them. Choices only, no free text
+- Equipment step offers the profiles in "Exercise library" (full gym, home gym, dumbbells only, bodyweight only) or custom chips from the existing equipment vocabulary; limitations use the `stresses` vocabulary, with "None"
+- A summary page with an Edit link per answer; re-running setup pre-fills your saved answers
+- Skippable: a "Build me a plan" card on Today until you have a profile, with "Not now" to hide it. Freeform logging and templates are unaffected
+- Health disclaimer on the summary page ("not medical advice; check with a doctor if you have injuries or conditions"), shown before the first plan is built
+
+##### 5B — Generator, part 1: plan skeleton (1 sitting, no UI)
+- New `planner/` package with no Flask or DB imports (test-enforced, like `records.py`). Its input is a plain profile dataclass and its output is plain dataclasses
+- `build_skeleton(profile)`: days per week → split and day names; goal → sets, rep range, and rest per slot (main lift vs accessory); minutes → slot count per day; experience → progression model per slot. Each day is a list of movement-pattern slots with no exercises yet
+- A `RULES_VERSION` constant, and a list of structured reasons ("split", "volume", "slot-count") that "Why this plan" will turn into text in 5F
+- Answer open question 5 here: pick the well-known programs each split is modelled on and note them in "Plan builder rules"
+- Table-driven tests: every days × goal × minutes combination gives the right split, slot count, and set/rep ranges
+
+##### 5C — Generator, part 2: fill the slots (1 sitting, no UI)
+- `fill_slots(skeleton, exercises, seed)`: exercises come in as plain records. Keep only exercises whose equipment you all have and that carry none of your limitations
+- Main-lift slots prefer compound exercises; difficulty is capped by experience (beginners get difficulty 1–2)
+- No exercise twice in one day, and variety across matching days (Upper A and Upper B pick different exercises when there are enough)
+- Empty slot → closest movement pattern (a fixed fallback table); still empty → drop the slot and record a "dropped" reason
+- Deterministic: the seed is derived from the user and profile, so the same inputs give the same plan. Ties are broken by seeded choice, never by dict order
+- Tests across the four equipment profiles and each limitation, including a bodyweight-only + lower-back profile that has to fall back and drop slots
+
+##### 5D — Build and view the plan (1 sitting)
+- `Program`, `ProgramDay`, `ProgramSlot` models, plus nullable `workouts.program_day_id` through `ADDED_COLUMNS`. `inputs_snapshot` (JSON) and `rules_version` are stored on every program
+- "Build my plan" on the questionnaire summary runs 5B + 5C over your visible exercises (library plus your active custom ones) and saves the result
+- `/plan`: the week's days in order with their exercises and targets ("Goblet Squat 3 × 8–12, rest 90 s"), "Next up" highlighted, and "Week 1 of 8"
+- Rebuilding (after editing your answers) asks to confirm, then abandons the old plan
+- Today shows a "Your plan" card linking to `/plan` (replacing "Build me a plan")
+
+##### 5E — Train from the plan (1 sitting)
+- "Start today's workout" on `/plan` and on Today's plan card: creates the open workout with `program_day_id` set, generalizing `_fill_from_template()` so templates and plan days share one fill path (targets copied, suggestions not logged sets, archived exercises skipped)
+- Exercises with no history get a "Find your working weight: pick a load that leaves about 2 reps in reserve" note instead of a suggested weight
+- Finishing a plan workout moves "Next up" to the following day; discarding it doesn't
+- Starting is blocked while a workout is open, as everywhere else. The workout header shows "Upper A · Week 2"
+
+##### 5F — Swap exercises and "Why this plan" (1 sitting)
+- Swap on each plan slot: a list of alternatives with the same movement pattern that pass your equipment and limitations, current choice marked. Swapping updates the slot only; workouts already started keep theirs
+- "Why this plan" panel on `/plan`: templated sentences built from the stored reasons and `inputs_snapshot` ("4 days a week → Upper/Lower × 2", "No barbell → Goblet Squat instead of Back Squat", "Lower back limitation → no conventional deadlift"). No AI
+- Old plans still explain themselves after the rules change, because the text comes from their own snapshot and `rules_version`
 
 **End state:** answer six questions, get a real program, train from it.
 
@@ -520,7 +552,7 @@ training_profiles                                   -- Phase 5A
   id, user_id (unique), goal, experience, days_per_week, minutes_per_session,
   equipment (json), limitations (json), updated_at
 
-programs                                            -- Phase 5B
+programs                                            -- Phase 5D
   id, user_id, name, status ("active"|"finished"|"abandoned"),
   inputs_snapshot (json), rules_version, start_date, weeks, created_at
 
@@ -575,7 +607,7 @@ PRs are **derived** from `workout_sets` at query time in v1. Add a cache table o
 2. **Charts** — server-rendered SVG vs. a vendored lightweight library. Phase 6.
 3. **Advanced lifters** — real periodization or keep treating them as intermediate? After Phase 7, based on actual use.
 4. **Warm-up sets** — auto-generate warm-up ramps or let the user log them freely? Phase 8.
-5. **Rules sources** — which well-known programs to model the templates after (e.g. a 3-day beginner linear program, a 4-day upper/lower). Phase 5B.
+5. **Rules sources** — which well-known programs to model the splits after (e.g. a 3-day beginner linear program, a 4-day upper/lower). Phase 5B.
 
 ---
 
