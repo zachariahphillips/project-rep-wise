@@ -107,7 +107,10 @@ def test_saving_copies_set_counts_and_rep_ranges(app, alice, workout):
     assert _templates(app) == [("Legs and push", [("goblet-squat", 3, 8, 10), ("push-up", 2, 12, 15)])]
     body = _body(alice.get(f"/templates/{template_id}"))
     assert "Saved template Legs and push." in body
-    assert re.search(r"Goblet Squat.*3 × 8–10.*Push-Up.*2 × 12–15", body)
+    # 4C made this page the editor, so the rows show as inputs.
+    values = re.findall(r'name="(sets|rep_min|rep_max)"[^>]*value="(\d+)"', body)
+    assert values == [("sets", "3"), ("rep_min", "8"), ("rep_max", "10"),
+                      ("sets", "2"), ("rep_min", "12"), ("rep_max", "15")]
 
 
 def test_one_rep_count_shows_as_a_single_number(app, alice):

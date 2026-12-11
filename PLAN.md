@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 4B, 2026-12-10):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, and 4B starts a workout from one with targets and suggested weights. 678 pytest tests green. Next is 4C (build and edit templates by hand).
+**Current status (Phase 4C, 2026-12-11):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, 4B starts a workout from one with targets and suggested weights, and 4C builds and edits templates by hand. Phase 4 is complete. 712 pytest tests green. Next is Phase 5 (plan builder).
 
 ---
 
@@ -347,11 +347,20 @@ Shipped:
 - Visual check at 390×844: started "Full body A" from Today, checked targets, the BW row, and greyed suggestions (confirmed in the database), then the blocked template page
 - `tests/test_phase_4b.py`: 24 cases. Mutation-checked: suggesting the bottom of the range, saving suggestions as real values, and dropping the open-workout block each fail
 
-##### 4C — Build and edit templates by hand (1 sitting)
+##### 4C — Build and edit templates by hand (1 sitting) — DONE 2026-12-11
 - Create an empty template and add exercises with the existing picker (search and filter chips, custom exercises included)
-- Edit each row's sets, rep range, and rest inline with htmx autosave; validated server-side (1–10 sets, reps 1–50, rep min ≤ rep max)
+- Edit each row's sets, rep range, and rest inline with htmx autosave; validated server-side (1–10 sets, reps 1–999, rep min ≤ rep max)
 - Reorder rows (move up and down buttons, no drag) and remove them
 - Editing a template never changes workouts already started from it
+
+Shipped:
+- "+ New" on Templates (and "build one from scratch" in its empty state) asks for a name, then goes straight to the picker. `workout_add.html` is now the generic picker for workouts and templates (heading, cancel and filter URLs passed in); "Create your own" adds the new exercise to the template
+- Rows start at 3 × 8–12 with no rest. Each row autosaves on change (`_template_row.html`); a bad value re-renders the row with an inline error and what you typed, and without JS the form flashes and redirects
+- Deviation: the reps cap is `REPS_MAX` (999), not 50, so templates saved from timed sets (a 60-second plank) stay editable
+- Move up / down swaps with the neighbour (disabled at the ends) and remove renumbers; both re-render `_template_rows.html` over htmx. Long names wrap instead of truncating
+- Workouts keep their copied targets, so edits only apply to workouts started afterwards
+- Visual check at 390×844: built "Lower body B" from scratch with three exercises, hit the rep-range error, fixed it, set rest, moved and removed rows, and confirmed each in the database
+- `tests/test_phase_4c.py`: 34 cases. Mutation-checked: dropping the min ≤ max rule, the renumber, and the owner check each fail
 
 **End state:** repeatable routines without retyping.
 

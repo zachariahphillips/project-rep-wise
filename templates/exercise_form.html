@@ -57,7 +57,7 @@
     {% if exercise %}
       Changes apply everywhere, including past workouts.
     {% else %}
-      Only you can see it.{% if workout %} It'll be added to your workout.{% endif %}
+      Only you can see it.{% if workout %} It'll be added to your workout.{% elif template %} It'll be added to {{ template.name }}.{% endif %}
     {% endif %}
   </p>
 

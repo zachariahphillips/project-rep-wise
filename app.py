@@ -36,7 +36,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "4B"
+APP_PHASE = "4C"
 
 # Tailwind indigo-600 and stone-50: the brand color and the light page
 # background, so the install splash matches the first painted frame.
@@ -49,6 +49,9 @@ RECENT_SESSIONS_SHOWN = 5
 WEIGHT_MAX = 2000
 REPS_MAX = 999
 TEMPLATE_SETS_MAX = 10
+TEMPLATE_REST_MAX = 600
+# A new row's starting point: a common hypertrophy prescription.
+TEMPLATE_ROW_DEFAULT = {"sets": 3, "rep_min": 8, "rep_max": 12}
 
 _PLACEHOLDER_SECRET_KEY = "dev-secret-change-me-in-env"
 
@@ -508,7 +511,7 @@ def _filter_exercises(exercises, equipment, muscles):
     return exercises
 
 
-def _exercise_list_context(workout: Workout = None) -> dict:
+def _exercise_list_context(workout: Workout = None, template: Template = None) -> dict:
     query = (request.args.get("q") or "").strip()[:EXERCISE_SEARCH_MAX_LENGTH]
     # Unknown values are dropped, so a hand-edited URL can't break the page.
     equipment = [t for t in (BODYWEIGHT_CHIP, *exercise_vocab.EQUIPMENT)
@@ -519,6 +522,7 @@ def _exercise_list_context(workout: Workout = None) -> dict:
     # The search and chips carry over as a starting point for the new exercise.
     create_url = url_for(
         "exercise_new", workout_id=workout.id if workout else None,
+        template_id=template.id if template else None,
         name=query or None, eq=[t for t in equipment if t != BODYWEIGHT_CHIP],
         muscle=muscles)
     return {"groups": _group_by_pattern(matches), "query": query,
@@ -595,6 +599,72 @@ def _target_workout():
     if workout is None or workout.user_id != current_user.id or not workout.is_open:
         return None
     return workout
+
+
+def _target_template():
+    """Like _target_workout(), for "create your own" from a template's picker."""
+    template_id = request.args.get("template_id", type=int)
+    if template_id is None:
+        return None
+    template = db.session.get(Template, template_id)
+    if template is None or template.user_id != current_user.id:
+        return None
+    return template
+
+
+def _add_to_template(template: Template, exercise: Exercise) -> TemplateExercise:
+    # A brand-new custom exercise may be pending; loading the rows must not
+    # flush it outside the caller's IntegrityError handling.
+    with db.session.no_autoflush:
+        position = len(template.exercises)
+    row = TemplateExercise(exercise=exercise, position=position, **TEMPLATE_ROW_DEFAULT)
+    template.exercises.append(row)
+    return row
+
+
+def _parse_bounded_int(raw: str, low: int, high: int, message: str, required: bool = True):
+    """(value, error). Blank is None, or an error when required."""
+    raw = (raw or "").strip()
+    if not raw:
+        return None, (message if required else None)
+    if not re.fullmatch(r"[0-9]+", raw) or not low <= int(raw) <= high:
+        return None, message
+    return int(raw), None
+
+
+def _parse_template_row(form):
+    """({sets, rep_min, rep_max, rest_seconds}, error) from a row's inputs."""
+    sets, e1 = _parse_bounded_int(form.get("sets"), 1, TEMPLATE_SETS_MAX,
+                                  f"Sets must be 1 to {TEMPLATE_SETS_MAX}.")
+    rep_min, e2 = _parse_bounded_int(form.get("rep_min"), 1, REPS_MAX,
+                                     f"Reps must be 1 to {REPS_MAX}.")
+    rep_max, e3 = _parse_bounded_int(form.get("rep_max"), 1, REPS_MAX,
+                                     f"Reps must be 1 to {REPS_MAX}.")
+    rest, e4 = _parse_bounded_int(form.get("rest_seconds"), 0, TEMPLATE_REST_MAX,
+                                  f"Rest must be 0 to {TEMPLATE_REST_MAX} seconds.",
+                                  required=False)
+    error = e1 or e2 or e3 or e4
+    if not error and rep_min > rep_max:
+        error = "The low end of the rep range can't be above the high end."
+    return {"sets": sets, "rep_min": rep_min, "rep_max": rep_max, "rest_seconds": rest}, error
+
+
+def _get_template_row_or_404(template: Template, row_id: int) -> TemplateExercise:
+    row = db.session.get(TemplateExercise, row_id)
+    if row is None or row.template_id != template.id:
+        abort(404)
+    return row
+
+
+def _renumber(template: Template) -> None:
+    for i, row in enumerate(template.exercises):
+        row.position = i
+
+
+def _template_rows_response(template: Template):
+    if _is_htmx():
+        return render_template("_template_rows.html", template=template)
+    return redirect(url_for("template_detail", template_id=template.id))
 
 
 def _add_to_workout(workout: Workout, exercise: Exercise) -> WorkoutExercise:
@@ -830,7 +900,10 @@ def _register_routes(app: Flask) -> None:
         context["pick_action"] = url_for("workout_add_exercise", workout_id=workout.id)
         if _is_htmx():
             return render_template("_exercise_list.html", **context)
-        return render_template("workout_add.html", workout=workout, **context)
+        return render_template("workout_add.html", heading="Add exercise",
+                               cancel_url=url_for("workout_active", workout_id=workout.id),
+                               filter_url=url_for("workout_add", workout_id=workout.id),
+                               **context)
 
     @app.route("/workouts/<int:workout_id>/exercises", methods=["POST"])
     @login_required
@@ -1050,6 +1123,95 @@ def _register_routes(app: Flask) -> None:
         flash(f"Deleted template {name}.", "info")
         return redirect(url_for("templates_list"))
 
+    @app.route("/templates/new", methods=["GET", "POST"])
+    @login_required
+    def template_new():
+        form = TemplateNameForm()
+        if form.validate_on_submit():
+            taken = _template_name_taken_message(form.name.data)
+            if taken:
+                form.name.errors.append(taken)
+            else:
+                template = Template(user_id=current_user.id, name=form.name.data)
+                db.session.add(template)
+                db.session.commit()
+                return redirect(url_for("template_add", template_id=template.id))
+        return render_template("template_new.html", form=form)
+
+    @app.route("/templates/<int:template_id>/add")
+    @login_required
+    def template_add(template_id: int):
+        template = _get_own_template_or_404(template_id)
+        context = _exercise_list_context(template=template)
+        context["pick_action"] = url_for("template_add_exercise", template_id=template.id)
+        if _is_htmx():
+            return render_template("_exercise_list.html", **context)
+        return render_template("workout_add.html", heading=f"Add to {template.name}",
+                               cancel_url=url_for("template_detail", template_id=template.id),
+                               filter_url=url_for("template_add", template_id=template.id),
+                               **context)
+
+    @app.route("/templates/<int:template_id>/exercises", methods=["POST"])
+    @login_required
+    def template_add_exercise(template_id: int):
+        template = _get_own_template_or_404(template_id)
+        exercise_id = request.form.get("exercise_id", type=int)
+        if exercise_id is None:
+            abort(400)
+        exercise = _visible_exercises_query().filter(Exercise.id == exercise_id).first()
+        if exercise is None:
+            abort(404)
+        row = _add_to_template(template, exercise)
+        db.session.commit()
+        return redirect(url_for("template_detail", template_id=template.id)
+                        + f"#template-row-{row.id}")
+
+    @app.route("/templates/<int:template_id>/rows/<int:row_id>", methods=["POST"])
+    @login_required
+    def template_row_update(template_id: int, row_id: int):
+        template = _get_own_template_or_404(template_id)
+        row = _get_template_row_or_404(template, row_id)
+        values, error = _parse_template_row(request.form)
+        if error:
+            if _is_htmx():
+                return render_template("_template_row.html", template=template, row=row,
+                                       error=error, typed=request.form)
+            flash(error, "error")
+            return redirect(url_for("template_detail", template_id=template.id))
+        for field, value in values.items():
+            setattr(row, field, value)
+        db.session.commit()
+        if _is_htmx():
+            if request.form.get("had_error"):
+                return render_template("_template_row.html", template=template, row=row)
+            # No swap on success, like set rows: a reply can't clobber typing.
+            return "", 204
+        return redirect(url_for("template_detail", template_id=template.id))
+
+    @app.route("/templates/<int:template_id>/rows/<int:row_id>/move", methods=["POST"])
+    @login_required
+    def template_row_move(template_id: int, row_id: int):
+        template = _get_own_template_or_404(template_id)
+        row = _get_template_row_or_404(template, row_id)
+        rows = list(template.exercises)
+        i = rows.index(row)
+        j = i - 1 if request.form.get("direction") == "up" else i + 1
+        if 0 <= j < len(rows):
+            rows[i], rows[j] = rows[j], rows[i]
+            for position, r in enumerate(rows):
+                r.position = position
+            db.session.commit()
+        return _template_rows_response(template)
+
+    @app.route("/templates/<int:template_id>/rows/<int:row_id>/delete", methods=["POST"])
+    @login_required
+    def template_row_delete(template_id: int, row_id: int):
+        template = _get_own_template_or_404(template_id)
+        template.exercises.remove(_get_template_row_or_404(template, row_id))
+        _renumber(template)
+        db.session.commit()
+        return _template_rows_response(template)
+
     # --- Exercises ----------------------------------------------------------
 
     @app.route("/exercises")
@@ -1067,6 +1229,7 @@ def _register_routes(app: Flask) -> None:
     @login_required
     def exercise_new():
         workout = _target_workout()
+        template = None if workout else _target_template()
         form = CustomExerciseForm()
         if request.method == "GET":
             form.name.data = (request.args.get("name") or "").strip()[:CUSTOM_EXERCISE_NAME_MAX]
@@ -1086,6 +1249,8 @@ def _register_routes(app: Flask) -> None:
                 exercise = Exercise(is_custom=True, owner_user_id=current_user.id, **spec)
                 db.session.add(exercise)
                 we = _add_to_workout(workout, exercise) if workout else None
+                if template is not None:
+                    _add_to_template(template, exercise)
                 try:
                     db.session.commit()
                 except IntegrityError:
@@ -1096,12 +1261,19 @@ def _register_routes(app: Flask) -> None:
                     if we is not None:
                         flash(f"Created {exercise.name} and added it to your workout.", "success")
                         return redirect(_workout_url(workout, we))
+                    if template is not None:
+                        flash(f"Created {exercise.name} and added it to {template.name}.", "success")
+                        return redirect(url_for("template_detail", template_id=template.id))
                     flash(f"Created {exercise.name}.", "success")
                     return redirect(url_for("exercise_detail", slug=exercise.slug))
-        cancel_url = (url_for("workout_add", workout_id=workout.id) if workout
-                      else url_for("exercises_list"))
+        if workout:
+            cancel_url = url_for("workout_add", workout_id=workout.id)
+        elif template:
+            cancel_url = url_for("template_add", template_id=template.id)
+        else:
+            cancel_url = url_for("exercises_list")
         return render_template("exercise_form.html", form=form, workout=workout,
-                               cancel_url=cancel_url)
+                               template=template, cancel_url=cancel_url)
 
     @app.route("/exercises/<slug>/edit", methods=["GET", "POST"])
     @login_required

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import text_field, template_rows %}
+{% from "_macros.html" import text_field %}
 
 {% block title %}{{ template.name }} · Templates · RepWise{% endblock %}
 
@@ -10,10 +10,10 @@
     ‹ Templates
   </a>
   <h1 class="mt-1 break-words text-2xl font-semibold tracking-tight">{{ template.name }}</h1>
-  {% set n_ex = template.exercises | length %}
-  <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">{{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }}</p>
+  <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">Changes save as you go and apply to workouts you start next.</p>
 
-  {% if open_workout %}
+  {% if not template.exercises %}
+  {% elif open_workout %}
     <p id="start-blocked" class="mt-6 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
       You have a workout in progress.
       <a href="{{ url_for('workout_active', workout_id=open_workout.id) }}" class="font-semibold underline">Resume it</a>
@@ -29,7 +29,12 @@
     </form>
   {% endif %}
 
-  <div class="mt-6">{{ template_rows(template.exercises) }}</div>
+  {% include "_template_rows.html" %}
+
+  <a id="add-to-template" href="{{ url_for('template_add', template_id=template.id) }}"
+     class="mt-4 inline-flex h-12 w-full items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 px-4 text-base font-semibold text-indigo-700 transition hover:bg-indigo-100 active:scale-[0.98] dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-300">
+    + Add exercise
+  </a>
 
   <form id="rename-template" method="post" novalidate class="mt-8 space-y-3">
     {{ form.hidden_tag() }}

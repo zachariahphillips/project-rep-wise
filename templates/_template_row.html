@@ -1,0 +1,72 @@
+{# One template row. Like a set row, it saves on change and gets a 204
+   back, so it's only re-rendered (with `error` and the `typed` values) when
+   the input was rejected. Move and remove swap the whole list. #}
+{% from "_macros.html" import archived_badge %}
+{% set rows = template.exercises %}
+{% set update_url = url_for('template_row_update', template_id=template.id, row_id=row.id) %}
+{% set move_url = url_for('template_row_move', template_id=template.id, row_id=row.id) %}
+{% set delete_url = url_for('template_row_delete', template_id=template.id, row_id=row.id) %}
+{% macro value(field) -%}
+  {{ typed.get(field, "") if typed is defined else (row[field] if row[field] is not none else "") }}
+{%- endmacro %}
+{% set input_class = "h-12 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-2 text-center text-lg font-medium text-stone-900 placeholder:text-stone-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:focus:ring-indigo-900" %}
+{% set icon_button = "flex h-11 w-11 items-center justify-center rounded-xl text-stone-500 hover:bg-stone-100 disabled:opacity-30 disabled:hover:bg-transparent dark:text-stone-400 dark:hover:bg-stone-800" %}
+<article id="template-row-{{ row.id }}"
+         class="rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
+  <div class="flex items-start justify-between gap-2">
+    <h2 class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pt-2.5">
+      <span class="break-words font-semibold">{{ row.exercise.name }}</span>
+      {% if row.exercise.is_archived %}{{ archived_badge() }}{% endif %}
+    </h2>
+    <div class="-mr-2 flex shrink-0 items-center">
+      {% for direction, label, disabled, path in [
+           ("up", "Move " ~ row.exercise.name ~ " up", rows[0].id == row.id, "M10 4.5l5 5.5H5z"),
+           ("down", "Move " ~ row.exercise.name ~ " down", rows[-1].id == row.id, "M10 15.5L5 10h10z")] %}
+        <form method="post" action="{{ move_url }}" class="m-0"
+              hx-post="{{ move_url }}" hx-target="#template-rows" hx-swap="outerHTML"
+              hx-sync="#template-rows:queue all">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="direction" value="{{ direction }}" />
+          <button type="submit" aria-label="{{ label }}" class="{{ icon_button }}" {% if disabled %}disabled{% endif %}>
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5"><path d="{{ path }}" /></svg>
+          </button>
+        </form>
+      {% endfor %}
+      <form method="post" action="{{ delete_url }}" class="m-0"
+            hx-post="{{ delete_url }}" hx-target="#template-rows" hx-swap="outerHTML"
+            hx-sync="#template-rows:queue all">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" aria-label="Remove {{ row.exercise.name }}"
+                class="{{ icon_button }} hover:text-red-600">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
+            <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+          </svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  {# novalidate: htmx silently skips requests that fail browser validation. #}
+  <form id="template-row-form-{{ row.id }}" method="post" action="{{ update_url }}" novalidate
+        hx-post="{{ update_url }}" hx-trigger="change, submit"
+        hx-target="#template-row-{{ row.id }}" hx-swap="outerHTML"
+        hx-sync="#template-rows:queue all"
+        class="m-0 mt-2 grid grid-cols-4 gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    {% for field, label in [("sets", "Sets"), ("rep_min", "Reps from"), ("rep_max", "Reps to"), ("rest_seconds", "Rest (s)")] %}
+      <label class="min-w-0 text-center text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+        <span class="mb-1 block truncate">{{ label }}</span>
+        <input id="template-row-{{ row.id }}-{{ field }}" name="{{ field }}" type="text" inputmode="numeric"
+               autocomplete="off" value="{{ value(field) }}"
+               placeholder="{{ '–' if field == 'rest_seconds' else '' }}"
+               aria-label="{{ row.exercise.name }} {{ label | lower }}"
+               class="{{ input_class }}" />
+      </label>
+    {% endfor %}
+    {% if error %}
+      {# Asks the next successful save for a clean row, clearing this message. #}
+      <input type="hidden" name="had_error" value="1" />
+      <p role="alert" class="col-span-4 text-sm text-red-700 dark:text-red-400">{{ error }}</p>
+    {% endif %}
+  </form>
+</article>
