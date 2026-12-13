@@ -6,10 +6,11 @@ from __future__ import annotations
 from flask_wtf import FlaskForm
 from wtforms import (BooleanField, PasswordField, RadioField, SelectField,
                      SelectMultipleField, StringField, SubmitField)
-from wtforms.validators import DataRequired, Email, Length
+from wtforms.validators import AnyOf, DataRequired, Email, InputRequired, Length, ValidationError
 
 import exercise_vocab
 from models import DEFAULT_UNIT, UNIT_CHOICES
+from planner import vocab as plan_vocab
 
 CUSTOM_EXERCISE_NAME_MAX = 80
 TEMPLATE_NAME_MAX = 60
@@ -185,3 +186,105 @@ class TemplateNameForm(FlaskForm):
                    "maxlength": TEMPLATE_NAME_MAX},
     )
     submit = SubmitField("Save template")
+
+
+# ---- Plan setup (5A): one form per question ---------------------------------
+
+def _single_choice(text, values, labels, message):
+    """Radio question with one message for "nothing picked" and "not an
+    option", instead of WTForms' generic "Not a valid choice"."""
+    values = [str(v) for v in values]
+    return RadioField(text, choices=[(v, labels(v)) for v in values], validate_choice=False,
+                      validators=[InputRequired(message=message), AnyOf(values, message=message)])
+
+
+class SetupStepForm(FlaskForm):
+    """`load()` fills the fields from saved answers; `answers()` returns the
+    validated values in the shape TrainingProfile stores."""
+    submit = SubmitField("Next")
+
+
+class GoalForm(SetupStepForm):
+    goal = _single_choice("What's your main goal?", plan_vocab.GOALS,
+                          plan_vocab.GOAL_LABELS.get, "Pick a goal.")
+
+    def load(self, a):
+        self.goal.data = a.get("goal")
+
+    def answers(self):
+        return {"goal": self.goal.data}
+
+
+class ExperienceForm(SetupStepForm):
+    experience = _single_choice("How long have you been lifting?", plan_vocab.EXPERIENCE,
+                                plan_vocab.EXPERIENCE_LABELS.get, "Pick how long you've been lifting.")
+
+    def load(self, a):
+        self.experience.data = a.get("experience")
+
+    def answers(self):
+        return {"experience": self.experience.data}
+
+
+class DaysForm(SetupStepForm):
+    days_per_week = _single_choice("How many days a week can you train?", plan_vocab.DAYS_PER_WEEK,
+                                   str, "Pick how many days a week.")
+
+    def load(self, a):
+        value = a.get("days_per_week")
+        self.days_per_week.data = None if value is None else str(value)
+
+    def answers(self):
+        return {"days_per_week": int(self.days_per_week.data)}
+
+
+class MinutesForm(SetupStepForm):
+    minutes_per_session = _single_choice("How long is each session?", plan_vocab.MINUTES_PER_SESSION,
+                                         str, "Pick how long each session is.")
+
+    def load(self, a):
+        value = a.get("minutes_per_session")
+        self.minutes_per_session.data = None if value is None else str(value)
+
+    def answers(self):
+        return {"minutes_per_session": int(self.minutes_per_session.data)}
+
+
+class EquipmentForm(SetupStepForm):
+    equipment_choice = _single_choice("What equipment do you have?", plan_vocab.EQUIPMENT_CHOICES,
+                                      plan_vocab.EQUIPMENT_CHOICE_LABELS.get,
+                                      "Pick what you have.")
+    # Only read when equipment_choice is "custom"; none ticked means bodyweight.
+    custom_equipment = SelectMultipleField(
+        "What you have", choices=_tag_choices(exercise_vocab.EQUIPMENT))
+
+    def load(self, a):
+        self.equipment_choice.data = a.get("equipment_choice")
+        if a.get("equipment_choice") == plan_vocab.CUSTOM_EQUIPMENT:
+            self.custom_equipment.data = list(a.get("equipment") or [])
+
+    def answers(self):
+        choice = self.equipment_choice.data
+        return {"equipment_choice": choice,
+                "equipment": plan_vocab.equipment_for(choice, self.custom_equipment.data or [])}
+
+
+class LimitationsForm(SetupStepForm):
+    limitations = SelectMultipleField(
+        "Anything to go easy on?",
+        choices=[(plan_vocab.NO_LIMITATIONS, "None")] + _tag_choices(plan_vocab.LIMITATIONS))
+
+    def validate_limitations(self, field):
+        picked = field.data or []
+        if not picked:
+            raise ValidationError("Pick None if nothing bothers you.")
+        if plan_vocab.NO_LIMITATIONS in picked and len(picked) > 1:
+            raise ValidationError("Pick None or the areas to go easy on, not both.")
+
+    def load(self, a):
+        if "limitations" in a:
+            self.limitations.data = list(a["limitations"]) or [plan_vocab.NO_LIMITATIONS]
+
+    def answers(self):
+        picked = set(self.limitations.data)
+        return {"limitations": [t for t in plan_vocab.LIMITATIONS if t in picked]}

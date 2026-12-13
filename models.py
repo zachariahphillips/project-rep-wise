@@ -33,6 +33,13 @@ class User(UserMixin, db.Model):
     # flipping this never rewrites history.
     unit_pref = db.Column(db.String(2), nullable=False, default=DEFAULT_UNIT)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    # "Not now" on Today's "Build me a plan" card.
+    plan_card_hidden_at = db.Column(db.DateTime, nullable=True)
+
+    training_profile = db.relationship(
+        "TrainingProfile", uselist=False, cascade="all, delete-orphan",
+        backref="user",
+    )
 
     def set_password(self, password: str) -> None:
         # Werkzeug 3 defaults to scrypt, which macOS system Python (LibreSSL)
@@ -279,3 +286,29 @@ class TemplateExercise(db.Model):
     @property
     def target(self) -> str:
         return format_target(self.sets, self.rep_min, self.rep_max)
+
+
+class TrainingProfile(db.Model):
+    """Questionnaire answers the plan builder reads. Values come from
+    planner.vocab; `equipment` is resolved from `equipment_choice` on save,
+    so the generator never needs to know about profiles."""
+    __tablename__ = "training_profiles"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, unique=True,
+    )
+    goal = db.Column(db.String(16), nullable=False)
+    experience = db.Column(db.String(16), nullable=False)
+    days_per_week = db.Column(db.Integer, nullable=False)
+    minutes_per_session = db.Column(db.Integer, nullable=False)
+    equipment_choice = db.Column(db.String(16), nullable=False)
+    equipment = db.Column(db.JSON, nullable=False, default=list)
+    limitations = db.Column(db.JSON, nullable=False, default=list)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow,
+                           onupdate=datetime.utcnow, nullable=False)
+
+    def __repr__(self) -> str:
+        return f"<TrainingProfile user={self.user_id} {self.goal} {self.days_per_week}d>"

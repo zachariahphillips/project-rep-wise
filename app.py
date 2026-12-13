@@ -16,7 +16,8 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
-from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
+from flask import (Flask, abort, flash, g, redirect, render_template, request, session,
+                   url_for)
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import event, inspect as sa_inspect, text
 from sqlalchemy.exc import IntegrityError
@@ -26,17 +27,19 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import exercise_vocab
 import records
 from extensions import csrf, db, login_manager
-from forms import (CUSTOM_EXERCISE_NAME_MAX, CustomExerciseForm, LoginForm, SignupForm,
-                   TemplateNameForm)
-from models import (Exercise, Template, TemplateExercise, User, Workout, WorkoutExercise,
-                    WorkoutSet)
+from forms import (CUSTOM_EXERCISE_NAME_MAX, CustomExerciseForm, DaysForm, EquipmentForm,
+                   ExperienceForm, GoalForm, LimitationsForm, LoginForm, MinutesForm,
+                   SignupForm, TemplateNameForm)
+from models import (Exercise, Template, TemplateExercise, TrainingProfile, User, Workout,
+                    WorkoutExercise, WorkoutSet)
+from planner import vocab as plan_vocab
 from seed_exercises import seed_exercises
 
 load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "4C"
+APP_PHASE = "5A"
 
 # Tailwind indigo-600 and stone-50: the brand color and the light page
 # background, so the install splash matches the first painted frame.
@@ -95,6 +98,7 @@ ADDED_COLUMNS = (
     ("workout_exercises", "target_sets", "INTEGER"),
     ("workout_exercises", "target_rep_min", "INTEGER"),
     ("workout_exercises", "target_rep_max", "INTEGER"),
+    ("users", "plan_card_hidden_at", "DATETIME"),
 )
 
 
@@ -764,6 +768,71 @@ def _template_use_count(exercise: Exercise) -> int:
     return TemplateExercise.query.filter_by(exercise_id=exercise.id).count()
 
 
+# Plan setup (5A): one question per screen, in this order. `keys` are the
+# TrainingProfile columns each step answers; `layout` picks how the choices
+# render in plan_setup.html.
+SETUP_STEPS = (
+    {"slug": "goal", "form": GoalForm, "field": "goal", "keys": ("goal",),
+     "layout": "cards", "hints": plan_vocab.GOAL_HINTS, "summary": "Goal"},
+    {"slug": "experience", "form": ExperienceForm, "field": "experience",
+     "keys": ("experience",), "layout": "cards", "hints": plan_vocab.EXPERIENCE_HINTS,
+     "summary": "Experience"},
+    {"slug": "days", "form": DaysForm, "field": "days_per_week", "keys": ("days_per_week",),
+     "layout": "grid", "unit": "days", "summary": "Days a week"},
+    {"slug": "minutes", "form": MinutesForm, "field": "minutes_per_session",
+     "keys": ("minutes_per_session",), "layout": "grid", "unit": "min",
+     "summary": "Session length"},
+    {"slug": "equipment", "form": EquipmentForm, "field": "equipment_choice",
+     "keys": ("equipment_choice", "equipment"), "layout": "cards",
+     "hints": plan_vocab.EQUIPMENT_CHOICE_HINTS, "summary": "Equipment"},
+    {"slug": "limitations", "form": LimitationsForm, "field": "limitations",
+     "keys": ("limitations",), "layout": "chips", "summary": "Go easy on",
+     "help": "Exercises that load these areas heavily are left out of your plan."},
+)
+SETUP_STEP_INDEX = {step["slug"]: i for i, step in enumerate(SETUP_STEPS)}
+PROFILE_KEYS = tuple(k for step in SETUP_STEPS for k in step["keys"])
+# Answers so far, kept in the (signed cookie) session until the last step.
+SETUP_SESSION_KEY = "plan_setup"
+
+
+def _profile_answers(profile) -> dict:
+    if profile is None:
+        return {}
+    return {key: getattr(profile, key) for key in PROFILE_KEYS}
+
+
+def _first_unanswered_step(answers: dict):
+    for i, step in enumerate(SETUP_STEPS):
+        if not all(k in answers for k in step["keys"]):
+            return i
+    return None
+
+
+def _save_training_profile(answers: dict) -> None:
+    profile = current_user.training_profile
+    if profile is None:
+        profile = TrainingProfile(user_id=current_user.id)
+        db.session.add(profile)
+    for key in PROFILE_KEYS:
+        setattr(profile, key, answers[key])
+    db.session.commit()
+
+
+def _step_answer_text(step: dict, a: dict) -> str:
+    slug = step["slug"]
+    if slug == "goal":
+        return plan_vocab.GOAL_LABELS[a["goal"]]
+    if slug == "experience":
+        return plan_vocab.EXPERIENCE_LABELS[a["experience"]]
+    if slug == "days":
+        return f"{a['days_per_week']} days"
+    if slug == "minutes":
+        return f"{a['minutes_per_session']} minutes"
+    if slug == "equipment":
+        return plan_vocab.describe_equipment(a["equipment_choice"], a["equipment"])
+    return plan_vocab.describe_limitations(a["limitations"])
+
+
 def _register_routes(app: Flask) -> None:
 
     # --- Public -------------------------------------------------------------
@@ -837,8 +906,12 @@ def _register_routes(app: Flask) -> None:
     @login_required
     def today():
         open_workout = _open_workout_for(current_user)
+        profile = current_user.training_profile
+        show_plan_card = (open_workout is None and profile is None
+                          and current_user.plan_card_hidden_at is None)
         return render_template("today.html", open_workout=open_workout,
-                               templates=[] if open_workout else _user_templates())
+                               templates=[] if open_workout else _user_templates(),
+                               profile=profile, show_plan_card=show_plan_card)
 
     @app.route("/workouts/start", methods=["POST"])
     @login_required
@@ -1211,6 +1284,84 @@ def _register_routes(app: Flask) -> None:
         _renumber(template)
         db.session.commit()
         return _template_rows_response(template)
+
+    # --- Plan setup ---------------------------------------------------------
+
+    @app.route("/plan/setup")
+    @login_required
+    def plan_setup():
+        session.pop(SETUP_SESSION_KEY, None)
+        return redirect(url_for("plan_setup_step", step=SETUP_STEPS[0]["slug"]))
+
+    @app.route("/plan/setup/<step>", methods=["GET", "POST"])
+    @login_required
+    def plan_setup_step(step: str):
+        if step not in SETUP_STEP_INDEX:
+            abort(404)
+        index = SETUP_STEP_INDEX[step]
+        meta = SETUP_STEPS[index]
+        profile = current_user.training_profile
+        # Editing one answer from the summary saves it straight away.
+        editing = profile is not None and request.args.get("edit") == "1"
+        draft = dict(session.get(SETUP_SESSION_KEY) or {})
+        if not editing:
+            first_open = _first_unanswered_step(draft)
+            if first_open is not None and index > first_open:
+                return redirect(url_for("plan_setup_step",
+                                        step=SETUP_STEPS[first_open]["slug"]))
+
+        form = meta["form"]()
+        if form.validate_on_submit():
+            answers = form.answers()
+            if editing:
+                for key, value in answers.items():
+                    setattr(profile, key, value)
+                db.session.commit()
+                flash("Saved.", "success")
+                return redirect(url_for("plan_goals"))
+            draft.update(answers)
+            if index + 1 < len(SETUP_STEPS):
+                session[SETUP_SESSION_KEY] = draft
+                return redirect(url_for("plan_setup_step",
+                                        step=SETUP_STEPS[index + 1]["slug"]))
+            _save_training_profile(draft)
+            session.pop(SETUP_SESSION_KEY, None)
+            flash("Saved your answers.", "success")
+            return redirect(url_for("plan_goals"))
+        if request.method == "GET":
+            form.load({**_profile_answers(profile), **draft})
+
+        if editing or index == 0:
+            back_url = url_for("plan_goals") if profile else url_for("today")
+        else:
+            back_url = url_for("plan_setup_step", step=SETUP_STEPS[index - 1]["slug"])
+        if editing:
+            submit_label = "Save"
+        elif index + 1 == len(SETUP_STEPS):
+            submit_label = "Save answers"
+        else:
+            submit_label = "Next"
+        return render_template("plan_setup.html", form=form, step=meta, index=index,
+                               total=len(SETUP_STEPS), editing=editing, back_url=back_url,
+                               submit_label=submit_label, plan_vocab=plan_vocab)
+
+    @app.route("/plan/goals")
+    @login_required
+    def plan_goals():
+        profile = current_user.training_profile
+        if profile is None:
+            return redirect(url_for("plan_setup"))
+        answers = _profile_answers(profile)
+        rows = [(step, _step_answer_text(step, answers)) for step in SETUP_STEPS]
+        return render_template("plan_goals.html", rows=rows)
+
+    @app.route("/plan/hide-card", methods=["POST"])
+    @login_required
+    def plan_hide_card():
+        current_user.plan_card_hidden_at = datetime.utcnow()
+        db.session.commit()
+        flash("Hidden. You can still build a plan from the bottom of Today.", "info")
+        return redirect(url_for("today"))
 
     # --- Exercises ----------------------------------------------------------
 

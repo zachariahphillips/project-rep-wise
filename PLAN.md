@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 4C, 2026-12-11):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, 4B starts a workout from one with targets and suggested weights, and 4C builds and edits templates by hand. Phase 4 is complete. 712 pytest tests green. Next is 5A (goals questionnaire).
+**Current status (Phase 5A, 2026-12-13):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, 4B starts a workout from one with targets and suggested weights, and 4C builds and edits templates by hand. Phase 4 is complete. Phase 5A adds the goals questionnaire: six one-per-screen questions saved as a training profile, with an editable summary and a health disclaimer. 745 pytest tests green. Next is 5B (generator, part 1: plan skeleton).
 
 ---
 
@@ -374,13 +374,25 @@ Decisions for v1 (change them before 5D if they're wrong):
 - **One active plan per user.** Building a new one marks the old one "abandoned" after a confirm; its workouts stay in History
 - **No automatic weight progression yet.** Suggested weights come from your last session (3B/4B); the progression model is stored on each slot and applied in Phase 7
 
-##### 5A — Goals questionnaire (1 sitting)
+##### 5A — Goals questionnaire (1 sitting) — DONE 2026-12-13
 - `TrainingProfile` model (one per user): goal, experience, days per week, minutes per session, equipment, limitations
 - `/plan/setup`: one question per screen, a progress indicator, Back on every step, answers kept in the session until the last step saves them. Choices only, no free text
 - Equipment step offers the profiles in "Exercise library" (full gym, home gym, dumbbells only, bodyweight only) or custom chips from the existing equipment vocabulary; limitations use the `stresses` vocabulary, with "None"
 - A summary page with an Edit link per answer; re-running setup pre-fills your saved answers
 - Skippable: a "Build me a plan" card on Today until you have a profile, with "Not now" to hide it. Freeform logging and templates are unaffected
 - Health disclaimer on the summary page ("not medical advice; check with a doctor if you have injuries or conditions"), shown before the first plan is built
+
+Shipped:
+- `planner/` package started with `planner/vocab.py`: goals, experience levels, days (2–6), minutes (30/45/60/90), equipment choices, and the `equipment_for()` / `describe_*()` helpers. No Flask or DB imports (test-enforced for every file in the package)
+- `TrainingProfile` (one per user): the six answers, plus `equipment_choice` and the resolved `equipment` list, so the generator only ever sees equipment tags. `users.plan_card_hidden_at` through `ADDED_COLUMNS`
+- `/plan/setup/<step>` for goal, experience, days, minutes, equipment, and limitations: a "Question N of 6" bar, Back on every step, and no skipping ahead (a later step redirects to the first unanswered one). Answers are kept in the session; only the last step writes the profile. `/plan/setup` starts over, pre-filled with your saved answers
+- Equipment: the four profiles, or "Pick my own" with chips revealed by pure CSS; none ticked means bodyweight. Limitations need "None" or at least one area, not both
+- Validation is server-side with one plain message per question ("Pick a goal.") for missing and tampered values
+- `/plan/goals`: each answer with an Edit link (`?edit=1` saves that answer straight away and returns), the disclaimer, and "Answer all six again". With no profile it starts setup
+- Today: a "Build me a plan" card (hidden while a workout is open) with "Not now", which is stored per user. After that, a "Build me a plan" or "Your goals" button under Your templates
+- Migration verified on a copy of the 4C visual-check database
+- Visual check at 390×844: walked all six questions, including the missing-goal and None-plus-Knees errors and the custom equipment chips, then edited session length from the summary and confirmed the profile in the database
+- `tests/test_phase_5a.py`: 33 cases. Mutation-checked: dropping the skip-ahead guard, allowing None with other areas, and saving before the last step each fail
 
 ##### 5B — Generator, part 1: plan skeleton (1 sitting, no UI)
 - New `planner/` package with no Flask or DB imports (test-enforced, like `records.py`). Its input is a plain profile dataclass and its output is plain dataclasses
@@ -540,7 +552,8 @@ Equipment profiles offered in the questionnaire: full gym, home gym (barbell + r
 
 ```text
 users
-  id, email, password_hash, name, unit_pref ("lb"|"kg"), created_at
+  id, email, password_hash, name, unit_pref ("lb"|"kg"), created_at,
+  plan_card_hidden_at                               -- 5A: "Not now" on Today
 
 exercises
   id, slug (unique), name, movement_pattern, primary_muscles (json),
@@ -550,7 +563,8 @@ exercises
 
 training_profiles                                   -- Phase 5A
   id, user_id (unique), goal, experience, days_per_week, minutes_per_session,
-  equipment (json), limitations (json), updated_at
+  equipment_choice ("full-gym"|…|"custom"), equipment (json, resolved tags),
+  limitations (json), created_at, updated_at
 
 programs                                            -- Phase 5D
   id, user_id, name, status ("active"|"finished"|"abandoned"),

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Your goals · RepWise{% endblock %}
+
+{% block content %}
+<section>
+  <a href="{{ url_for('today') }}" class="-ml-3 inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800">‹ Today</a>
+  <h1 class="mt-2 text-2xl font-semibold tracking-tight">Your goals</h1>
+  <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">The plan builder works from these answers. Change any of them here.</p>
+
+  <dl id="goal-answers" class="mt-6 divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
+    {% for step, answer in rows %}
+      <div class="flex min-h-[3.5rem] items-center justify-between gap-3 px-4 py-3">
+        <div class="min-w-0">
+          <dt class="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{{ step.summary }}</dt>
+          <dd id="answer-{{ step.slug }}" class="mt-0.5 font-medium">{{ answer }}</dd>
+        </div>
+        <a href="{{ url_for('plan_setup_step', step=step.slug, edit=1) }}"
+           aria-label="Edit {{ step.summary | lower }}"
+           class="inline-flex h-11 shrink-0 items-center rounded-xl px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950">Edit</a>
+      </div>
+    {% endfor %}
+  </dl>
+
+  <div id="health-disclaimer" role="note" class="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+    <p class="font-semibold">Before you start</p>
+    <p class="mt-1">RepWise isn't medical advice. If you have an injury or a health condition, check with a doctor before starting a new program.</p>
+  </div>
+
+  <a id="setup-again" href="{{ url_for('plan_setup') }}"
+     class="mt-6 inline-flex h-12 w-full items-center justify-center rounded-xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-800 transition hover:bg-stone-50 active:scale-[0.98] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800">
+    Answer all six again
+  </a>
+</section>
+{% endblock %}
