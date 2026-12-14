@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 5A, 2026-12-13):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, 4B starts a workout from one with targets and suggested weights, and 4C builds and edits templates by hand. Phase 4 is complete. Phase 5A adds the goals questionnaire: six one-per-screen questions saved as a training profile, with an editable summary and a health disclaimer. 745 pytest tests green. Next is 5B (generator, part 1: plan skeleton).
+**Current status (Phase 5B, 2026-12-14):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, 4B starts a workout from one with targets and suggested weights, and 4C builds and edits templates by hand. Phase 4 is complete. Phase 5A adds the goals questionnaire: six one-per-screen questions saved as a training profile, with an editable summary and a health disclaimer. 5B turns a profile into a plan skeleton (split, days, and movement-pattern slots with sets, reps, rest, and progression) in pure Python. 1242 pytest tests green. Next is 5C (generator, part 2: fill the slots).
 
 ---
 
@@ -394,12 +394,20 @@ Shipped:
 - Visual check at 390×844: walked all six questions, including the missing-goal and None-plus-Knees errors and the custom equipment chips, then edited session length from the summary and confirmed the profile in the database
 - `tests/test_phase_5a.py`: 33 cases. Mutation-checked: dropping the skip-ahead guard, allowing None with other areas, and saving before the last step each fail
 
-##### 5B — Generator, part 1: plan skeleton (1 sitting, no UI)
+##### 5B — Generator, part 1: plan skeleton (1 sitting, no UI) — DONE 2026-12-14
 - New `planner/` package with no Flask or DB imports (test-enforced, like `records.py`). Its input is a plain profile dataclass and its output is plain dataclasses
 - `build_skeleton(profile)`: days per week → split and day names; goal → sets, rep range, and rest per slot (main lift vs accessory); minutes → slot count per day; experience → progression model per slot. Each day is a list of movement-pattern slots with no exercises yet
 - A `RULES_VERSION` constant, and a list of structured reasons ("split", "volume", "slot-count") that "Why this plan" will turn into text in 5F
 - Answer open question 5 here: pick the well-known programs each split is modelled on and note them in "Plan builder rules"
 - Table-driven tests: every days × goal × minutes combination gives the right split, slot count, and set/rep ranges
+
+Shipped:
+- `planner/types.py`: frozen `Profile` (rejects unknown answers; `Profile.from_answers()` takes a saved TrainingProfile's values), `Slot`, `Day`, `Reason`, `Skeleton`
+- `planner/skeleton.py`: `build_skeleton(profile)` and every rule as a table (`SPLITS`, `DAY_TEMPLATES`, `VOLUME`, `PROGRESSION`, `SLOT_COUNTS`). `RULES_VERSION = 1`; bump it whenever a table changes what a profile produces
+- Reasons are plain JSON-safe data: "split", "volume", "slot-count", "progression", plus "finisher" and "slot-cap" when they fire
+- The concrete picks within each rule's ranges, and the programs each split is modelled on, are written up under "Plan builder rules"
+- Deferred: endurance's circuit-style pairing (needs supersets)
+- `tests/test_phase_5b.py`: 497 cases, mostly all 240 goal × experience × days × minutes profiles, checked against values written out from the rules rather than read from the tables. Mutation-checked: full sets for beginners, a 3-day split that ignores experience, no extra slots for the muscle goal, and a wrong rest value each fail
 
 ##### 5C — Generator, part 2: fill the slots (1 sitting, no UI)
 - `fill_slots(skeleton, exercises, seed)`: exercises come in as plain records. Keep only exercises whose equipment you all have and that carry none of your limitations
@@ -485,6 +493,10 @@ The generator works in **slots**: each training day is a list of movement-patter
 | 5 | Upper/Lower + Push/Pull/Legs | Mixed |
 | 6 | Push/Pull/Legs × 2 | PPL |
 
+Modelled on (open question 5, answered in 5B): 2–3 day full body on the A/B alternation of StrongLifts 5×5 and Greyskull LP; 3-day Upper/Lower/Full and 4-day Upper/Lower on PHUL and Lyle McDonald's Generic Bulking Routine; 5-day on PHAT's upper/lower + push/pull/legs week; 6-day on the Reddit "Metallicadpa" PPL. RepWise borrows their day structure, not their exact exercises or percentages.
+
+**Slots in v1 (`planner/skeleton.py`):** each day is an ordered pattern list (`DAY_TEMPLATES`), trimmed to the session's slot count so a short session keeps the most important patterns. The first two slots of every day are main lifts and always compound patterns; the rest are accessories. Push, pull, and legs days list seven patterns, so a day wanting eight stops at seven (a "slot-cap" reason).
+
 ### 2. Goal → sets, reps, rest
 
 | Goal | Main lifts | Accessories | Rest | Extras |
@@ -494,6 +506,8 @@ The generator works in **slots**: each training day is a list of movement-patter
 | Fat loss / general | 3 × 8–12 | 2–3 × 12–15 | 60–90 s | Optional conditioning finisher |
 | Endurance | 2–3 × 12–15 | 2 × 15–20 | 30–60 s | Circuit-style pairing |
 
+Picking within the ranges (v1): beginners get the low end of a set range and everyone else the high end. Rest is fixed per goal and role: strength 180 s main / 120 s accessory, muscle 120 / 60, general 90 / 60, endurance 60 / 30. Compound-heavy order is the main-lifts-first rule above; more accessory slots is rule 4's high end; the general goal's finisher turns the last slot of a day with 4+ slots into conditioning. Circuit pairing for endurance is deferred (it needs superset support, a "Later" item).
+
 ### 3. Experience → progression model
 
 | Level | Model | Rule |
@@ -501,6 +515,8 @@ The generator works in **slots**: each training day is a list of movement-patter
 | Beginner (< 6 months) | Linear | All target reps hit → +5 lb upper body / +10 lb lower body next session |
 | Intermediate | Double progression | Work up through the rep range; when the top of the range is hit on all sets → add weight, drop to the bottom of the range |
 | Advanced | Deferred | v1 treats advanced as intermediate; real periodization is a "Later" item |
+
+In v1, beginners progress main lifts linearly and accessories by double progression (adding 5 lb to a curl every session isn't realistic).
 
 kg users get +2.5 / +5 kg. Increments round to the user's smallest available plate pair.
 
@@ -512,6 +528,8 @@ kg users get +2.5 / +5 kg. Increments round to the user's smallest available pla
 | 45 | 4–5 |
 | 60 | 5–6 |
 | 90 | 6–8 |
+
+v1 uses the low end, or the high end for the muscle goal.
 
 ### 5. Equipment + limitations → exercise filter
 
@@ -621,7 +639,7 @@ PRs are **derived** from `workout_sets` at query time in v1. Add a cache table o
 2. **Charts** — server-rendered SVG vs. a vendored lightweight library. Phase 6.
 3. **Advanced lifters** — real periodization or keep treating them as intermediate? After Phase 7, based on actual use.
 4. **Warm-up sets** — auto-generate warm-up ramps or let the user log them freely? Phase 8.
-5. **Rules sources** — which well-known programs to model the splits after (e.g. a 3-day beginner linear program, a 4-day upper/lower). Phase 5B.
+5. ~~**Rules sources**~~ — decided in 5B: StrongLifts / Greyskull (full body), PHUL / GBR (upper/lower), PHAT (5-day), Metallicadpa PPL (6-day). See rule 1.
 
 ---
 

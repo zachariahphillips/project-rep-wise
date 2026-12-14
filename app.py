@@ -39,7 +39,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "5A"
+APP_PHASE = "5B"
 
 # Tailwind indigo-600 and stone-50: the brand color and the light page
 # background, so the install splash matches the first painted frame.

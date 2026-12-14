@@ -72,7 +72,7 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `tests/conftest.py` | CSRF-aware `Client` wrapper, per-test SQLite file. |
 | `tests/test_phase_XX.py` | One file per phase. |
 | `PLAN.md` | Roadmap, plan-builder rules, data model. |
-| `planner/` | Pure-Python plan builder. No Flask or DB imports (test-enforced for every file). `planner/vocab.py` holds the questionnaire answers (goals, experience, days, minutes, equipment choices) and `equipment_for()`; the generator arrives in 5B. |
+| `planner/` | Pure-Python plan builder. No Flask or DB imports (test-enforced for every file). `planner/vocab.py` holds the questionnaire answers (goals, experience, days, minutes, equipment choices) and `equipment_for()`. `planner/skeleton.py` is `build_skeleton(Profile)` with every rule as a table; bump `RULES_VERSION` when a table changes what a profile produces. `tests/test_phase_5b.py` hardcodes the expected numbers from PLAN.md, so change both together. |
 | `templates/plan_setup.html`, `plan_goals.html` | The goals questionnaire (5A). Steps are the `SETUP_STEPS` table in `app.py` (slug, form, layout, the `TrainingProfile` keys it answers); one template renders every step. Answers sit in `session["plan_setup"]` until the last step saves the profile; `?edit=1` from `/plan/goals` saves one answer directly. Add a question by adding a form in `forms.py` (with `load()` / `answers()`) and a `SETUP_STEPS` entry. |
 
 ## Development workflow
