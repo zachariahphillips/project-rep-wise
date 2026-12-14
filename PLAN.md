@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 5B, 2026-12-14):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, 4B starts a workout from one with targets and suggested weights, and 4C builds and edits templates by hand. Phase 4 is complete. Phase 5A adds the goals questionnaire: six one-per-screen questions saved as a training profile, with an editable summary and a health disclaimer. 5B turns a profile into a plan skeleton (split, days, and movement-pattern slots with sets, reps, rest, and progression) in pure Python. 1242 pytest tests green. Next is 5C (generator, part 2: fill the slots).
+**Current status (Phase 5B, 2026-12-14):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, 4B starts a workout from one with targets and suggested weights, and 4C builds and edits templates by hand. Phase 4 is complete. Phase 5A adds the goals questionnaire: six one-per-screen questions saved as a training profile, with an editable summary and a health disclaimer. 5B turns a profile into a plan skeleton (split, days, and movement-pattern slots with sets, reps, rest, and progression) in pure Python. 1242 pytest tests green. Next is Phase R1 (design foundation for the "Iron & Electric" redesign), then 5C.
 
 ---
 
@@ -409,6 +409,49 @@ Shipped:
 - Deferred: endurance's circuit-style pairing (needs supersets)
 - `tests/test_phase_5b.py`: 497 cases, mostly all 240 goal × experience × days × minutes profiles, checked against values written out from the rules rather than read from the tables. Mutation-checked: full sets for beginners, a 3-day split that ignores experience, no extra slots for the muscle goal, and a wrong rest value each fail
 
+### Phase R — Redesign: "Iron & Electric" (interjected between 5B and 5C, split into four sittings)
+
+RepWise works, but it looks like a calm productivity app: stone greys, one indigo, the system font. A strength app should hand you energy when you open it at 6 a.m. Phase R moves every screen onto a design system with a gym-poster backbone (heavy type, chunky shapes, iron and chalk) lit up with electric color, then adds a few moments that celebrate effort. The full spec is "Design system" below; 5C onwards is built in it.
+
+Why now: only 5A's questionnaire and the planner have new UI so far, while 5D–5F, 6, 7, and 8 are all screen-heavy. Migrating 27 templates now is cheaper than migrating 40 later.
+
+How the migration stays safe:
+- **Tokens first.** Today every template types raw Tailwind palette classes (`bg-stone-900`, `text-indigo-700`, 183 `dark:` variants). R1 adds semantic tokens (`bg-surface`, `text-ink`, `bg-volt`) backed by CSS variables, so light and dark come from one class and the palette can change in one file
+- **Components over copy-paste.** Buttons, cards, chips, fields, and badges become classes in `@layer components` plus Jinja macros, so a screen is assembled, not restyled
+- **Lint-enforced.** A test lists raw palette classes per template. Its allowlist shrinks as each sitting migrates screens and must be empty after R3; from then on new UI can't add raw palette classes
+- **Behavior never changes in R1–R3.** Same routes, ids, form fields, and htmx targets; the ~17 test assertions that match class strings are updated to match ids or roles instead
+
+##### R1 — Design foundation (1 sitting)
+- Starts with a style tile for sign-off: a static mock of Today and a workout card in light and dark, using the real fonts and colors, before any app screen changes
+- Light and dark are designed equally and follow the phone's setting (decided 2026-12-14)
+- Tokens in `tailwind.config.js` (semantic colors as CSS variables, light and dark), the type scale, radii, and the "sticker" shadow
+- Self-hosted fonts (no CDN, so Phase 9 offline works): a heavy, wide display face for headings and big numbers, and a readable text face. Both OFL-licensed, latin subset, `font-display: swap`
+- Component layer: `.btn` (primary / secondary / ghost / danger), `.card`, `.chip`, `.field`, `.badge`, `.stat`, `.pattern-*` color tags, and focus rings; `_macros.html` updated to use them
+- A dev-only `/styleguide` page (404 in production) showing every token and component in light and dark: the reference for every later phase and the page for visual checks
+- The raw-palette lint test, with today's templates on its allowlist
+
+##### R2 — App shell and the workout loop (1 sitting)
+- `base.html`: header, flash messages, and bottom nav (active tab lit in volt)
+- Today, the workout screen, exercise cards, set rows, and the picker: the screens used mid-set, so they get the biggest type and the most contrast
+- Set check-off gets its pop (see "Energy moments"); nothing else animates yet
+
+##### R3 — Everything else (1 sitting)
+- History, exercises (list, detail, forms, archived), templates (list, detail, editor, save), plan setup and goals, landing, login, and signup
+- Movement-pattern colors on exercise rows, template rows, and plan slots (one map, `PATTERN_COLORS`)
+- New `THEME_COLOR`, manifest colors, and app icons regenerated with `scripts/make_icons.py` (tests compare the PNGs to the generator)
+- The lint allowlist ends empty
+
+##### R4 — Energy moments (1 sitting)
+- Finish screen: "Session complete" with sets, total volume moved, time, and any PRs, instead of a one-line flash
+- PR celebration: a CSS-only burst and a lime PR badge; "New PR!" moments get the loudest styling in the app
+- Today: a greeting that rotates through a fixed list of short lines (deterministic per day, zero tokens), and this week's sessions as a row of plate-shaped dots
+- Copy pass: empty states and confirmations in the RepWise voice (see "Design system")
+- Every animation respects `prefers-reduced-motion`
+
+**End state:** every screen on one design system; lifting feels rewarded.
+
+### Phase 5 (continued) — built in the new design system
+
 ##### 5C — Generator, part 2: fill the slots (1 sitting, no UI)
 - `fill_slots(skeleton, exercises, seed)`: exercises come in as plain records. Keep only exercises whose equipment you all have and that carry none of your limitations
 - Main-lift slots prefer compound exercises; difficulty is capped by experience (beginners get difficulty 1–2)
@@ -542,6 +585,60 @@ v1 uses the low end, or the high end for the muscle goal.
 - **Stall:** missed target reps on the same exercise 3 sessions in a row → suggest a 10% deload, then resume progression
 - **Missed day:** the next session is the missed one; the program end date moves out
 - **Starting weights:** first session for each exercise is "find your working weight" (log what feels like ~2 reps in reserve); progression starts from there
+
+---
+
+## Design system — "Iron & Electric" (Phase R)
+
+The reference for every screen from R1 on. If a phase needs something not listed here, add it here and to `/styleguide` first.
+
+### Feel
+A gym poster that's switched on: heavy, confident type and chunky shapes (iron, plates, chalk, knurling) with electric color where effort happens. Calm where you read, loud where you lift or win. Never cute; never a dashboard.
+
+### Color tokens
+Semantic names only in templates; the values live in one CSS file.
+
+| Token | Role | Light | Dark |
+|---|---|---|---|
+| `canvas` | Page background | warm chalk `#F6F3EE` | deep iron `#121019` |
+| `surface` | Cards, sheets | white | `#1D1A27` |
+| `ink` / `ink-muted` | Text | `#16131F` / `#5E5870` | `#F4F1FA` / `#A39CB5` |
+| `line` | Borders | `#16131F` at 12% | white at 10% |
+| `volt` | Primary action, active tab, "do this now" | electric orange `#FF4D1F` | `#FF6A3D` |
+| `charge` | Secondary accent, plan and progress | electric violet `#6D3BFF` | `#9B7BFF` |
+| `pr` | PRs and wins only | neon lime `#C6F432` (with ink text) | same |
+| `success` / `danger` | Done sets / destructive | `#12B76A` / `#E5333B` | `#32D583` / `#FF5C63` |
+
+Movement patterns get their own color, used as a left bar or tag, never as body text: push = coral, pull = electric blue, legs (squat, hinge, single-leg, calves) = lime green, core = violet, arms = amber, conditioning = hot pink.
+
+Contrast: body text is 4.5:1 or better on its background in both modes. Neon colors fill shapes and carry ink-colored text; they never color small text on white.
+
+### Type
+- **Display** (headings, set numbers, weights, big stats): a heavy, wide grotesque, uppercase only for short labels. Numbers are tabular so columns line up
+- **Text** (everything else): a clean sans at 16px minimum on inputs (iOS zoom rule)
+- Scale: 12 / 14 / 16 / 20 / 28 / 40 / 56. Weights and reps in a set row are 20+; the finish screen's headline stat is 56
+
+### Shape and motif
+- Radius 16 for cards, full for chips and badges; 2px ink borders plus a hard offset "sticker" shadow on primary cards and buttons (pressing removes the offset, a physical push)
+- Plate circles: set numbers, week dots, and progress use circular "plate" shapes
+- Knurl stripe: a fine diagonal texture for progress bars and the active workout header
+- Icons: one stroke set (Heroicons outline, already used), 24px, 1.75 stroke
+
+### Energy moments
+Motion is short (≤ 300 ms), purposeful, CSS-only, and off under `prefers-reduced-motion`.
+- Set checked off: the check fills `success` with a small scale pop
+- Workout finished: the finish screen counts up its stats
+- PR: lime burst behind the badge, once
+- Nothing animates on page load except those
+
+### Voice
+Short, direct, encouraging; a good spotter, not a hype bro. "Bar's loaded." "Nice work, that's a PR." "Nothing logged yet. Pick an exercise to start." No exclamation marks except on PRs. No guilt for missed days.
+
+### Rules for every phase from R1 on
+- Templates use tokens and component classes only; the raw-palette lint test fails otherwise
+- New components go in `@layer components` + `_macros.html` and on `/styleguide`
+- Visual checks at 390×844 in light and dark
+- Pattern colors come from `PATTERN_COLORS`, never hand-picked per screen
 
 ---
 
