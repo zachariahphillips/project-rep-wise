@@ -39,12 +39,31 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "5B"
+APP_PHASE = "R1"
 
 # Tailwind indigo-600 and stone-50: the brand color and the light page
 # background, so the install splash matches the first painted frame.
 THEME_COLOR = "#4f46e5"
 MANIFEST_BACKGROUND_COLOR = "#fafaf9"
+
+# The one place a movement pattern gets its color. Full class names, so
+# Tailwind's content scan of this file keeps them in the build.
+PATTERN_COLORS = {
+    "squat": "pattern-legs",
+    "hinge": "pattern-legs",
+    "single-leg": "pattern-legs",
+    "calves": "pattern-legs",
+    "horizontal-push": "pattern-push",
+    "vertical-push": "pattern-push",
+    "horizontal-pull": "pattern-pull",
+    "vertical-pull": "pattern-pull",
+    "arms": "pattern-arms",
+    "core": "pattern-core",
+    "conditioning": "pattern-conditioning",
+}
+
+STYLEGUIDE_THEMES = ("light", "dark")
+STYLEGUIDE_TILE_SCREENS = ("today", "workout", "palette")
 
 EXERCISE_SEARCH_MAX_LENGTH = 80
 HISTORY_PAGE_SIZE = 20
@@ -188,6 +207,7 @@ def create_app() -> Flask:
     app.jinja_env.globals["difficulty_labels"] = exercise_vocab.DIFFICULTY_LABELS
     app.jinja_env.globals["last_session"] = _last_session
     app.jinja_env.globals["workout_prs"] = _workout_prs
+    app.jinja_env.globals["pattern_colors"] = PATTERN_COLORS
 
     _register_routes(app)
     return app
@@ -1528,6 +1548,26 @@ def _register_routes(app: Flask) -> None:
                 "database": "unavailable",
             }, 503
         return {"status": "ok", "phase": APP_PHASE}
+
+    # --- Styleguide (development only) ----------------------------------
+
+    @app.route("/styleguide")
+    def styleguide():
+        if _is_production_env():
+            abort(404)
+        return render_template("styleguide/index.html", themes=STYLEGUIDE_THEMES,
+                               movement_patterns=exercise_vocab.MOVEMENT_PATTERNS)
+
+    @app.route("/styleguide/tile")
+    def styleguide_tile():
+        if _is_production_env():
+            abort(404)
+        theme = request.args.get("theme")
+        screen = request.args.get("screen")
+        return render_template(
+            "styleguide/tile.html",
+            theme=theme if theme in STYLEGUIDE_THEMES else None,
+            screen=screen if screen in STYLEGUIDE_TILE_SCREENS else STYLEGUIDE_TILE_SCREENS[0])
 
     # --- Installable app ----------------------------------------------------
 

@@ -3,11 +3,253 @@
 @tailwind utilities;
 
 @layer base {
+  @font-face {
+    font-family: "Archivo";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
+    src: url("../fonts/archivo-latin-var.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+
+  @font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url("../fonts/inter-latin-var.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+
+  /* Design tokens, as "R G B" so Tailwind can apply opacity. The *-ink
+     tokens are the text color that sits on that fill and don't flip with
+     the mode. data-theme forces a mode (styleguide only); otherwise the
+     phone's setting decides. */
+  :root,
+  [data-theme="light"] {
+    color-scheme: light;
+    --canvas: 246 243 238;
+    --surface: 255 255 255;
+    --sunk: 238 234 227;
+    --ink: 22 19 31;
+    --ink-muted: 94 88 112;
+    --line: 219 215 211;
+    --edge: 22 19 31;
+    --sticker: 22 19 31;
+    --volt: 255 77 31;
+    --volt-ink: 22 19 31;
+    --charge: 109 59 255;
+    --charge-ink: 255 255 255;
+    --pr: 198 244 50;
+    --pr-ink: 22 19 31;
+    --success: 18 183 106;
+    --success-ink: 22 19 31;
+    --danger: 196 40 28;
+    --danger-ink: 255 255 255;
+    --pattern-push: 255 122 89;
+    --pattern-pull: 46 144 250;
+    --pattern-legs: 122 204 41;
+    --pattern-core: 158 119 237;
+    --pattern-arms: 247 144 9;
+    --pattern-conditioning: 238 70 188;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --canvas: 18 16 25;
+      --surface: 29 26 39;
+      --sunk: 14 12 20;
+      --ink: 244 241 250;
+      --ink-muted: 163 156 181;
+      --line: 52 48 64;
+      --edge: 78 72 98;
+      --sticker: 0 0 0;
+      --volt: 255 106 61;
+      --charge: 155 123 255;
+      --charge-ink: 22 19 31;
+      --success: 50 213 131;
+      --danger: 255 92 99;
+      --danger-ink: 22 19 31;
+      --pattern-push: 255 138 107;
+      --pattern-pull: 83 177 253;
+      --pattern-legs: 142 222 64;
+      --pattern-core: 182 146 246;
+      --pattern-arms: 253 176 34;
+      --pattern-conditioning: 246 112 199;
+    }
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: 18 16 25;
+    --surface: 29 26 39;
+    --sunk: 14 12 20;
+    --ink: 244 241 250;
+    --ink-muted: 163 156 181;
+    --line: 52 48 64;
+    --edge: 78 72 98;
+    --sticker: 0 0 0;
+    --volt: 255 106 61;
+    --charge: 155 123 255;
+    --charge-ink: 22 19 31;
+    --success: 50 213 131;
+    --danger: 255 92 99;
+    --danger-ink: 22 19 31;
+    --pattern-push: 255 138 107;
+    --pattern-pull: 83 177 253;
+    --pattern-legs: 142 222 64;
+    --pattern-core: 182 146 246;
+    --pattern-arms: 253 176 34;
+    --pattern-conditioning: 246 112 199;
+  }
+
   /* Inputs at 16px+ prevent iOS Safari from auto-zooming on focus. */
   input,
   button,
   select,
   textarea {
     font-size: 16px;
+  }
+
+  :focus-visible {
+    outline: 3px solid rgb(var(--charge));
+    outline-offset: 2px;
+  }
+}
+
+/* Components: a screen is assembled from these, not restyled. Every one is
+   shown on /styleguide; add new ones there too. */
+@layer components {
+  .btn {
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-xl px-4 font-display text-sm font-extrabold uppercase tracking-wide;
+    transition: transform 120ms ease-out, box-shadow 120ms ease-out, background-color 120ms ease-out;
+  }
+
+  .btn-lg {
+    @apply h-14 text-base;
+  }
+
+  .btn-primary {
+    @apply border-2 border-volt-ink bg-volt text-volt-ink shadow-sticker;
+  }
+
+  .btn-secondary {
+    @apply border-2 border-edge bg-surface text-ink shadow-sticker-sm;
+  }
+
+  .btn-danger {
+    @apply border-2 border-volt-ink bg-danger text-danger-ink shadow-sticker-sm;
+  }
+
+  .btn-primary:active,
+  .btn-secondary:active,
+  .btn-danger:active {
+    @apply translate-x-[3px] translate-y-[3px] shadow-none;
+  }
+
+  .btn-ghost {
+    @apply h-11 font-text text-sm font-semibold normal-case tracking-normal text-ink-muted hover:bg-sunk active:bg-sunk;
+  }
+
+  .card {
+    @apply rounded-2xl border-2 border-edge bg-surface shadow-sticker;
+  }
+
+  .card-volt {
+    @apply relative overflow-hidden rounded-2xl border-2 border-volt-ink bg-volt text-volt-ink shadow-sticker;
+  }
+
+  .card-charge {
+    @apply relative overflow-hidden rounded-2xl border-2 border-volt-ink bg-charge text-charge-ink shadow-sticker;
+  }
+
+  .eyebrow {
+    @apply font-display text-xs font-extrabold uppercase tracking-widest text-ink-muted;
+  }
+
+  /* A filter chip: a label wrapping a visually hidden checkbox or radio. */
+  .chip {
+    @apply relative inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-line bg-surface px-4 text-sm font-semibold text-ink has-[:checked]:border-volt-ink has-[:checked]:bg-volt has-[:checked]:text-volt-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-charge;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-semibold text-ink;
+  }
+
+  .field {
+    @apply block w-full rounded-xl border-2 border-line bg-sunk px-4 py-3 text-ink placeholder:text-ink-muted focus:border-charge focus:outline-none focus:ring-4 focus:ring-charge/25;
+  }
+
+  .field-error {
+    @apply border-danger focus:border-danger focus:ring-danger/25;
+  }
+
+  .field-message {
+    @apply mt-1.5 text-sm font-medium text-danger;
+  }
+
+  .badge {
+    @apply inline-flex shrink-0 items-center rounded-full border-2 px-2 py-px font-display text-[11px] font-extrabold uppercase tracking-wider;
+  }
+
+  .badge-pr {
+    @apply border-volt-ink bg-pr text-pr-ink;
+  }
+
+  .badge-charge {
+    @apply border-transparent bg-charge text-charge-ink;
+  }
+
+  .badge-muted {
+    @apply border-line bg-sunk text-ink-muted;
+  }
+
+  .stat {
+    @apply block;
+  }
+
+  .stat-value {
+    @apply block font-display text-display font-black tabular-nums;
+  }
+
+  .stat-label {
+    @apply text-sm font-semibold;
+  }
+
+  /* Movement-pattern colors fill tags and dots, never text. Which pattern
+     gets which color is PATTERN_COLORS in app.py. */
+  .pattern-tag {
+    @apply inline-flex h-6 items-center rounded-full border-2 border-volt-ink px-2.5 font-display text-[11px] font-extrabold uppercase tracking-wider text-volt-ink;
+  }
+
+  .pattern-dot {
+    @apply h-4 w-4 shrink-0 rounded-full border-2 border-surface;
+  }
+
+  .pattern-push { @apply bg-pattern-push; }
+  .pattern-pull { @apply bg-pattern-pull; }
+  .pattern-legs { @apply bg-pattern-legs; }
+  .pattern-core { @apply bg-pattern-core; }
+  .pattern-arms { @apply bg-pattern-arms; }
+  .pattern-conditioning { @apply bg-pattern-conditioning; }
+
+  .knurl {
+    background-image:
+      repeating-linear-gradient(45deg, rgb(var(--volt-ink) / 0.22) 0 1.5px, transparent 1.5px 6px),
+      repeating-linear-gradient(-45deg, rgb(var(--volt-ink) / 0.22) 0 1.5px, transparent 1.5px 6px);
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-stretch: 125%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn {
+      transition: none;
+    }
   }
 }

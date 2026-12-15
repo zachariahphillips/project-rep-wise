@@ -270,7 +270,7 @@ def test_exercise_page_marks_pr_sessions(app, alice):
     _log_workout(app, alice, [("goblet-squat", [(50, 12)])])
     section = re.search(r'<section id="recent-sessions".*?</section>',
                         _body(alice.get("/exercises/goblet-squat"))).group(0)
-    assert section.count("bg-amber-100") == 1
+    assert section.count('data-badge="pr"') == 1
     assert "Est. 1RM 70 lb · 12 reps at 50 lb" in section
 
 

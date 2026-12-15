@@ -51,7 +51,8 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `exercise_library.py` | The global exercise data. Edit entries here; never delete one that may have logged sets. If you fill a coverage gap, update `KNOWN_GAPS` in `tests/test_phase_1b2.py`. |
 | `seed_exercises.py` | Upserts the library by slug on every app start. Logic only. |
 | `extensions.py` | `db`, `login_manager`, `csrf` singletons. |
-| `templates/_macros.html` | Shared form-field and button macros. |
+| `templates/_macros.html` | Shared macros on the component layer: `text_field`, `primary_button`, `button(label, variant)`, the badges, `pattern_tag`, `stat`, `plate`. |
+| `assets/css/app.css`, `tailwind.config.js`, `/styleguide` | The "Iron & Electric" design system (PLAN.md, "Design system"). Color tokens are CSS variables (light, dark via `prefers-color-scheme`, `[data-theme]` to force one); components live in `@layer components`. `/styleguide` shows every token and component in both modes and `/styleguide/tile` the signed-off screen mocks; both 404 in production. `PATTERN_COLORS` in `app.py` is the only movement-pattern → color map. |
 | `templates/_exercise_list.html` | htmx swap target for exercise search; with `pick_action` set, rows become add-to-workout buttons. |
 | `templates/_exercise_filters.html` | Search + equipment / muscle chips as one GET form; include with `filter_url` set. Filtering logic is `_filter_exercises()` in `app.py`. |
 | `templates/exercise_form.html` | Create and edit form for custom exercises (`CustomExerciseForm` in `forms.py`; `exercise` set means editing). Edits keep the slug. On create, `?workout_id=` adds the result to that open workout; `?name=`, `eq`, `muscle` prefill. Custom slugs are `u<id>-…` (`CUSTOM_SLUG_RE`); never give a library exercise a slug in that shape. |
@@ -64,7 +65,8 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `templates/template_new.html`, `_template_rows.html`, `_template_row.html` | The hand-built template editor. Each row autosaves on change (`template_row_update`, 204 on success, the row re-rendered with an error otherwise); move / remove re-render the whole `#template-rows`. Row values are validated by `_parse_template_row()` (sets 1–`TEMPLATE_SETS_MAX`, reps 1–`REPS_MAX`, rest 0–`TEMPLATE_REST_MAX`); positions stay contiguous via `_renumber()`. |
 | `templates/history.html`, `history_detail.html` | Past workouts. Times are UTC in the DB; use `<time datetime="…Z" data-local="date\|time">` and `base.html` rewrites them to local time. |
 | `templates/` | Jinja. `_partial.html` files will be htmx swap targets. |
-| `assets/css/app.css` | Tailwind entry; compiled to `static/css/app.css` (committed). |
+| `assets/css/app.css` | Tailwind entry; compiled to `static/css/app.css` (committed, so rebuild after changing classes). |
+| `static/fonts/` | Self-hosted Archivo and Inter (latin woff2) with their OFL licenses. No font CDNs (test-enforced). |
 | `scripts/make_icons.py`, `static/icons/` | App icons and favicon, generated from one set of shapes in pure Python. Edit the script and rerun it; never hand-edit the PNGs (tests compare them to the generator's pixels). The manifest is the `webmanifest` route in `app.py`. |
 | `pythonanywhere_wsgi.py.example` | Template for the PythonAnywhere WSGI file. Loads `.env` before its defaults (order is test-enforced). |
 | `scripts/pythonanywhere_preflight.py` | Run on the server before every Reload; exits 1 on setup mistakes. New required env vars or files belong here too. |
@@ -104,6 +106,15 @@ Bump `APP_PHASE` in `app.py` when a phase ships.
   If the app imports a new runtime package, add it to `RUNTIME_MODULES` in
   the preflight too.
 - Weights are stored **with their unit** per set; convert only for display.
+- UI uses design tokens and component classes, never raw Tailwind palette
+  classes (`bg-stone-50`, `text-indigo-700`) or `dark:` variants. The lint in
+  `tests/test_phase_r1.py` fails on new ones; when you migrate a template,
+  lower its `RAW_COLOR_ALLOWLIST` count. A new component goes in
+  `@layer components`, on `/styleguide`, and in a macro if it repeats.
+- Spell component classes out in full in a template or `app.py`
+  (`btn-danger`, not `btn-{{ variant }}`): Tailwind drops any class it can't
+  find in the content files.
+- Visual checks run at 390×844 in light and dark.
 
 ## Gotchas inherited from PantryPal
 

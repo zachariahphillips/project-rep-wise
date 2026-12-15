@@ -1,44 +1,66 @@
 {% macro text_field(field) %}
-  {% set base = "block w-full rounded-xl border bg-white px-4 py-3 text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 dark:bg-stone-900 dark:text-stone-100" %}
-  {% set ok = "border-stone-300 focus:border-indigo-600 focus:ring-indigo-200 dark:border-stone-700 dark:focus:ring-indigo-900" %}
-  {% set bad = "border-red-400 focus:border-red-500 focus:ring-red-200 dark:focus:ring-red-900" %}
   <div>
-    <label for="{{ field.id }}" class="mb-1.5 block text-sm font-medium text-stone-800 dark:text-stone-200">{{ field.label.text }}</label>
-    {{ field(class=base ~ " " ~ (bad if field.errors else ok)) }}
-    {% for err in field.errors %}<p class="mt-1.5 text-sm text-red-700 dark:text-red-400">{{ err }}</p>{% endfor %}
+    <label for="{{ field.id }}" class="label">{{ field.label.text }}</label>
+    {{ field(class="field field-error" if field.errors else "field") }}
+    {% for err in field.errors %}<p class="field-message">{{ err }}</p>{% endfor %}
   </div>
 {% endmacro %}
 
 {% macro pr_badge(text="PR") %}
-  <span class="inline-flex shrink-0 items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900 dark:text-amber-100">{{ text }}</span>
+  <span data-badge="pr" class="badge badge-pr">{{ text }}</span>
 {%- endmacro %}
 
 {% macro custom_badge() %}
-  <span class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">Custom</span>
+  <span data-badge="custom" class="badge badge-charge">Custom</span>
 {% endmacro %}
 
 {% macro archived_badge() %}
-  <span class="shrink-0 rounded-full bg-stone-200 px-2 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">Archived</span>
+  <span data-badge="archived" class="badge badge-muted">Archived</span>
 {%- endmacro %}
 
 {# A template's exercises with their targets, e.g. "Goblet Squat  3 × 8–10". #}
 {% macro template_rows(rows) %}
-  <ol class="divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
+  <ol class="card divide-y-2 divide-line overflow-hidden">
     {% for row in rows %}
       <li class="flex min-h-[3.5rem] items-center justify-between gap-3 px-4 py-3">
         <span class="flex min-w-0 items-center gap-2">
           <span class="truncate font-medium">{{ row.exercise.name }}</span>
           {% if row.exercise.is_archived %}{{ archived_badge() }}{% endif %}
         </span>
-        <span class="shrink-0 text-sm tabular-nums text-stone-600 dark:text-stone-400">{{ row.target }}</span>
+        <span class="shrink-0 text-sm tabular-nums text-ink-muted">{{ row.target }}</span>
       </li>
     {% endfor %}
   </ol>
 {%- endmacro %}
 
 {% macro primary_button(label) %}
-  <button type="submit"
-          class="mt-2 inline-flex h-12 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] active:bg-indigo-800 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:ring-offset-2 dark:focus:ring-offset-stone-950">
+  <button type="submit" class="btn btn-primary btn-lg mt-2 w-full">
     {{ label }}
   </button>
 {% endmacro %}
+
+{# Full class names, so Tailwind's content scan keeps every variant. #}
+{% set button_variants = {"primary": "btn-primary", "secondary": "btn-secondary",
+                          "ghost": "btn-ghost", "danger": "btn-danger"} %}
+{% macro button(label, variant="primary", type="submit", extra="") %}
+  <button type="{{ type }}" class="btn {{ button_variants[variant] }} {{ extra }}">{{ label }}</button>
+{%- endmacro %}
+
+{# A movement pattern's color tag, e.g. "Push"; colors come from PATTERN_COLORS. #}
+{% macro pattern_tag(pattern, label) %}
+  <span class="pattern-tag {{ pattern_colors[pattern] }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro stat(value, label) %}
+  <p class="stat"><span class="stat-value">{{ value }}</span><span class="stat-label">{{ label }}</span></p>
+{%- endmacro %}
+
+{# The weight-plate motif; decorative, takes its color from `class`. #}
+{% macro plate(extra="") %}
+  <svg aria-hidden="true" viewBox="0 0 100 100" class="{{ extra }}" fill="none" stroke="currentColor">
+    <circle cx="50" cy="50" r="46" stroke-width="6" />
+    <circle cx="50" cy="50" r="31" stroke-width="2.5" />
+    <circle cx="50" cy="50" r="22" stroke-width="2.5" />
+    <circle cx="50" cy="50" r="7" stroke-width="5" />
+  </svg>
+{%- endmacro %}

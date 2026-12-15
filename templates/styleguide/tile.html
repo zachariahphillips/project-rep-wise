@@ -1,0 +1,172 @@
+{# Style tile for the "Iron & Electric" redesign, signed off 2026-12-15:
+   static mocks of real screens, the target for R2. ?theme=light|dark
+   forces a mode; otherwise the phone's setting decides. #}
+{% from "_macros.html" import pattern_tag, plate, pr_badge, stat %}
+{% set check_icon = "M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" %}
+{% set x_icon = "M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" %}
+<!doctype html>
+<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
+<head>
+{% include "styleguide/_head.html" %}
+  <title>Style tile · RepWise</title>
+</head>
+<body class="min-h-screen bg-canvas font-text text-ink antialiased">
+  <header class="border-b-2 border-edge bg-surface">
+    <div class="mx-auto flex max-w-md items-center justify-between px-4 py-3">
+      <span class="flex items-center gap-2 font-display text-xl font-black uppercase tracking-tight">
+        {{ plate("h-7 w-7 text-volt") }}
+        RepWise
+      </span>
+      <span class="btn btn-ghost">Sign out</span>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-md px-4 pb-28 pt-6">
+  {% if screen == "today" %}
+    <h1 class="font-display text-display-sm font-black uppercase">Hey Zach</h1>
+    <p class="mt-1 text-ink-muted">You have a workout in progress.</p>
+
+    <section class="card-volt mt-6 p-5">
+      <div class="knurl absolute inset-x-0 top-0 h-2.5"></div>
+      {{ plate("absolute -right-10 -top-10 h-40 w-40 opacity-25") }}
+      <p class="relative mt-1 flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-widest">
+        <span class="h-2.5 w-2.5 rounded-full bg-volt-ink motion-safe:animate-pulse"></span>
+        Workout in progress
+      </p>
+      <div class="relative mt-4 flex gap-6">
+        {{ stat(24, "minutes") }}
+        {{ stat(4, "exercises") }}
+        {{ stat(11, "sets") }}
+      </div>
+      <a href="?screen=workout{{ '&theme=' ~ theme if theme }}"
+         class="btn btn-lg relative mt-5 w-full bg-volt-ink text-volt">
+        Resume workout
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><path d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg>
+      </a>
+    </section>
+
+    <section class="mt-9">
+      <h2 class="eyebrow">Start from a template</h2>
+      <ul class="card mt-3 divide-y-2 divide-line overflow-hidden">
+        {% for name, n, keys in [("Push day", 5, ["horizontal-push", "vertical-push", "arms"]), ("Pull day", 5, ["horizontal-pull", "vertical-pull", "arms"]), ("Leg day", 6, ["squat", "hinge", "core"]), ("Full body sprint", 4, ["squat", "horizontal-push", "vertical-pull", "conditioning"])] %}
+          <li class="flex min-h-[3.75rem] items-center justify-between gap-3 px-4 py-3">
+            <span class="flex min-w-0 items-center gap-3">
+              <span class="flex w-12 shrink-0 -space-x-1.5" aria-hidden="true">
+                {%- for key in keys %}<span class="pattern-dot {{ pattern_colors[key] }}"></span>{% endfor -%}
+              </span>
+              <span class="min-w-0">
+                <span class="block truncate font-semibold">{{ name }}</span>
+                <span class="block text-sm text-ink-muted">{{ n }} exercises</span>
+              </span>
+            </span>
+            <span class="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-charge">
+              Start
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4"><path d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="card-charge mt-9 p-5">
+      {{ plate("absolute -bottom-12 -right-12 h-44 w-44 opacity-20") }}
+      <span class="badge badge-pr relative">6 questions</span>
+      <h2 class="relative mt-3 font-display text-xl font-black uppercase">Build me a plan</h2>
+      <p class="relative mt-1 text-sm opacity-90">Answer six quick questions about your goals, schedule, and equipment.</p>
+      <span class="btn relative mt-4 w-full border-2 border-volt-ink bg-surface text-ink shadow-sticker-sm">Get started</span>
+      <span class="relative mt-2 inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-semibold">Not now</span>
+    </section>
+
+    <span class="btn btn-secondary mt-6 w-full">Your templates</span>
+
+  {% elif screen == "workout" %}
+    <div role="status" class="flex items-center gap-3 rounded-2xl border-2 border-volt-ink bg-pr px-4 py-3 text-pr-ink shadow-sticker">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" class="h-6 w-6 shrink-0"><path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" /></svg>
+      <p class="text-sm font-semibold"><span class="font-display font-black uppercase">New PR.</span> Bench press, 100 kg × 5. Heaviest yet.</p>
+    </div>
+
+    <div class="mt-6 flex items-end justify-between">
+      <div>
+        <p class="eyebrow">Push day</p>
+        <h1 class="font-display text-display-sm font-black uppercase">Workout</h1>
+      </div>
+      <p class="text-right"><span class="block font-display text-display-sm font-black tabular-nums">24:13</span><span class="text-sm text-ink-muted">elapsed</span></p>
+    </div>
+
+    <article class="card mt-5 p-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          {{ pattern_tag("horizontal-push", "Push") }}
+          <h2 class="mt-2 font-display text-xl font-black uppercase leading-tight">Barbell bench press</h2>
+        </div>
+        <span class="btn btn-ghost -mr-2">Remove</span>
+      </div>
+      <p class="mt-2 text-sm text-ink-muted">Target <span class="font-semibold text-ink">5 × 5 at 100 kg</span></p>
+      <p class="text-sm text-ink-muted">Last time, <span class="font-semibold text-charge underline decoration-2 underline-offset-2">Mon, Dec 8</span>: <span class="font-semibold text-ink">95 kg × 5, 5, 5</span></p>
+
+      <div aria-hidden="true" class="mt-4 grid grid-cols-[2rem_1fr_1fr_3rem_2.75rem] gap-2 px-1 text-center font-display text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
+        <span>Set</span><span>kg</span><span>Reps</span><span>Done</span><span></span>
+      </div>
+      <div class="mt-1 space-y-1.5">
+        {% for weight, reps, done, pr in [("100", "5", true, false), ("100", "5", true, true), ("", "", false, false)] %}
+          <div class="relative grid grid-cols-[2rem_1fr_1fr_3rem_2.75rem] items-center gap-2 rounded-xl px-1 py-1 {{ 'bg-success/15' if done }}">
+            <span class="text-center font-display text-sm font-black tabular-nums text-ink-muted">{{ loop.index }}</span>
+            {% for value, hint in [(weight, "100"), (reps, "5")] %}
+              <span class="flex h-12 items-center justify-center rounded-xl border-2 border-line bg-sunk font-display text-lg font-extrabold tabular-nums {{ 'text-ink' if value else 'text-ink-muted/60' }}">{{ value or hint }}</span>
+            {% endfor %}
+            <span class="flex h-12 w-12 items-center justify-center rounded-xl border-2 {{ 'border-volt-ink bg-success text-success-ink' if done else 'border-line text-line' }}">
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-6 w-6"><path fill-rule="evenodd" d="{{ check_icon }}" clip-rule="evenodd" /></svg>
+            </span>
+            <span class="flex h-11 w-11 items-center justify-center text-ink-muted">
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5"><path d="{{ x_icon }}" /></svg>
+            </span>
+            {% if pr %}
+              <span class="absolute -right-1 -top-2.5 rotate-6 shadow-sticker-sm">{{ pr_badge() }}</span>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <span class="btn mt-3 h-11 w-full border-2 border-dashed border-edge/40 text-ink-muted">+ Add set</span>
+    </article>
+
+    <article class="card mt-5 p-4">
+      {{ pattern_tag("arms", "Arms") }}
+      <h2 class="mt-2 font-display text-xl font-black uppercase leading-tight">Cable triceps pushdown</h2>
+      <p class="mt-2 text-sm text-ink-muted">First time logging this.</p>
+    </article>
+
+    <span class="btn btn-primary btn-lg mt-6 w-full">Finish workout</span>
+    <span class="mt-2 inline-flex h-11 w-full items-center justify-center text-sm font-semibold text-danger">Discard workout</span>
+
+  {% else %}
+    <h1 class="font-display text-display-sm font-black uppercase">Palette</h1>
+    <section class="mt-5 grid grid-cols-3 gap-3">
+      {% for name, fill, ink in [("volt", "bg-volt", "text-volt-ink"), ("charge", "bg-charge", "text-charge-ink"), ("pr", "bg-pr", "text-pr-ink"), ("success", "bg-success", "text-success-ink"), ("danger", "bg-danger", "text-danger-ink"), ("ink", "bg-ink", "text-canvas")] %}
+        <div class="flex h-20 items-end rounded-2xl border-2 border-edge p-2 font-display text-xs font-extrabold uppercase shadow-sticker-sm {{ fill }} {{ ink }}">{{ name }}</div>
+      {% endfor %}
+    </section>
+    <p class="mt-8"><a href="{{ url_for('styleguide') }}" class="font-semibold text-charge underline decoration-2 underline-offset-2">Every component is on the styleguide</a></p>
+  {% endif %}
+  </main>
+
+  <nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-20 border-t-2 border-edge bg-surface pb-[env(safe-area-inset-bottom)]">
+    <ul class="mx-auto flex max-w-md">
+      {% for text, icon in [
+        ("Today", "M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5"),
+        ("History", "M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"),
+        ("Exercises", "M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"),
+      ] %}
+        {% set active = loop.first %}
+        <li class="flex-1">
+          <span class="flex h-16 flex-col items-center justify-center gap-0.5 text-xs {{ 'font-bold text-ink' if active else 'font-medium text-ink-muted' }}">
+            <span class="flex h-7 w-14 items-center justify-center rounded-full {{ 'border-2 border-volt-ink bg-volt text-volt-ink' if active }}">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><path d="{{ icon }}" /></svg>
+            </span>
+            {{ text }}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  </nav>
+</body>
+</html>

@@ -1,0 +1,154 @@
+{# Every token and component, once per mode. The reference for every phase
+   from R1 on and the page for visual checks; a new component lands here
+   when it lands in app.css. Development only (404 in production). #}
+{% from "_macros.html" import archived_badge, button, custom_badge, pattern_tag, plate, pr_badge, stat %}
+{% set swatches = [
+  ("canvas", "bg-canvas", "text-ink"),
+  ("surface", "bg-surface", "text-ink"),
+  ("sunk", "bg-sunk", "text-ink"),
+  ("ink", "bg-ink", "text-canvas"),
+  ("ink-muted", "bg-ink-muted", "text-canvas"),
+  ("line", "bg-line", "text-ink"),
+  ("edge", "bg-edge", "text-canvas"),
+  ("volt", "bg-volt", "text-volt-ink"),
+  ("charge", "bg-charge", "text-charge-ink"),
+  ("pr", "bg-pr", "text-pr-ink"),
+  ("success", "bg-success", "text-success-ink"),
+  ("danger", "bg-danger", "text-danger-ink"),
+] %}
+{% macro panel(theme) %}
+  <section id="styleguide-{{ theme }}" data-theme="{{ theme }}" class="bg-canvas px-4 py-8 text-ink">
+    <div class="mx-auto max-w-md space-y-10">
+      <h2 class="font-display text-display-sm font-black uppercase">{{ theme }}</h2>
+
+      <div>
+        <h3 class="eyebrow">Color tokens</h3>
+        <div class="mt-3 grid grid-cols-3 gap-3">
+          {% for name, fill, ink in swatches %}
+            <div class="flex h-20 items-end rounded-2xl border-2 border-edge p-2 font-display text-[11px] font-extrabold uppercase {{ fill }} {{ ink }}">{{ name }}</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div>
+        <h3 class="eyebrow">Movement patterns</h3>
+        <ul class="mt-3 space-y-2">
+          {% for pattern in movement_patterns %}
+            <li class="flex items-center justify-between gap-3">
+              <span class="text-sm text-ink-muted">{{ pattern }}</span>
+              {{ pattern_tag(pattern, pattern_colors[pattern][8:]) }}
+            </li>
+          {% endfor %}
+        </ul>
+        <div class="card mt-3 flex items-center gap-3 px-4 py-3">
+          <span class="flex -space-x-1.5" aria-hidden="true">
+            {%- for cls in pattern_colors.values() | unique %}<span class="pattern-dot {{ cls }}"></span>{% endfor -%}
+          </span>
+          <span class="text-sm text-ink-muted">.pattern-dot, as on template rows</span>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="eyebrow">Type</h3>
+        <div class="card mt-3 space-y-2 p-4">
+          <p class="font-display text-display-lg font-black tabular-nums">225</p>
+          <p class="font-display text-display font-black uppercase">Heavy day</p>
+          <p class="font-display text-display-sm font-black uppercase">Bench press</p>
+          <p class="font-display text-xl font-extrabold uppercase">Section title</p>
+          <p>Inter at 16px for reading: last time you did 95 kg for three sets of five.</p>
+          <p class="text-sm text-ink-muted">Muted at 14px: weights are logged in kg.</p>
+          <p class="text-xs text-ink-muted">12px: fine print.</p>
+          <p class="eyebrow">Eyebrow label</p>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="eyebrow">Buttons</h3>
+        <div class="mt-3 space-y-3">
+          {{ button("Primary", "primary", "button", "btn-lg w-full") }}
+          {{ button("Primary", "primary", "button", "w-full") }}
+          {{ button("Secondary", "secondary", "button", "w-full") }}
+          {{ button("Ghost", "ghost", "button", "w-full") }}
+          {{ button("Danger", "danger", "button", "w-full") }}
+        </div>
+      </div>
+
+      <div>
+        <h3 class="eyebrow">Cards</h3>
+        <div class="mt-3 space-y-5">
+          <div class="card p-4">
+            <p class="font-semibold">.card</p>
+            <p class="text-sm text-ink-muted">Surface, 2px edge, sticker shadow.</p>
+          </div>
+          <div class="card-volt p-5">
+            <div class="knurl absolute inset-x-0 top-0 h-2.5"></div>
+            {{ plate("absolute -right-10 -top-10 h-36 w-36 opacity-25") }}
+            <p class="relative mt-1 font-display text-xs font-extrabold uppercase tracking-widest">.card-volt with .knurl</p>
+            <div class="relative mt-3 flex gap-6">{{ stat(24, "minutes") }}{{ stat(11, "sets") }}</div>
+          </div>
+          <div class="card-charge p-5">
+            {{ plate("absolute -bottom-10 -right-10 h-36 w-36 opacity-20") }}
+            <p class="relative font-display text-xl font-black uppercase">.card-charge</p>
+            <p class="relative mt-1 text-sm">Plans and progress.</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="eyebrow">Chips</h3>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <label class="chip"><input type="checkbox" class="sr-only" checked /> Dumbbells</label>
+          <label class="chip"><input type="checkbox" class="sr-only" /> Barbell</label>
+          <label class="chip"><input type="checkbox" class="sr-only" /> Bands</label>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="eyebrow">Fields</h3>
+        <div class="mt-3 space-y-4">
+          <div>
+            <label for="sg-name-{{ theme }}" class="label">Name</label>
+            <input id="sg-name-{{ theme }}" class="field" placeholder="Push day" />
+          </div>
+          <div>
+            <label for="sg-email-{{ theme }}" class="label">Email</label>
+            <input id="sg-email-{{ theme }}" class="field field-error" value="zach@" />
+            <p class="field-message">Enter a valid email address.</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="eyebrow">Badges</h3>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          {{ pr_badge() }} {{ pr_badge("2 PRs") }} {{ custom_badge() }} {{ archived_badge() }}
+        </div>
+      </div>
+
+      <div>
+        <h3 class="eyebrow">Plate</h3>
+        <div class="mt-3 flex items-center gap-4">
+          {{ plate("h-10 w-10 text-volt") }}{{ plate("h-10 w-10 text-charge") }}{{ plate("h-10 w-10 text-ink") }}
+        </div>
+      </div>
+    </div>
+  </section>
+{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+{% include "styleguide/_head.html" %}
+  <title>Styleguide · RepWise</title>
+</head>
+<body class="min-h-screen bg-canvas font-text text-ink antialiased">
+  <header class="border-b-2 border-edge bg-surface px-4 py-4">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-3">
+      <h1 class="flex items-center gap-2 font-display text-xl font-black uppercase">{{ plate("h-7 w-7 text-volt") }} Styleguide</h1>
+      <a href="{{ url_for('styleguide_tile') }}" class="text-sm font-semibold text-charge underline decoration-2 underline-offset-2">Style tile</a>
+    </div>
+  </header>
+  <main class="grid lg:grid-cols-2">
+    {% for theme in themes %}{{ panel(theme) }}{% endfor %}
+  </main>
+</body>
+</html>
