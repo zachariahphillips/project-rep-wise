@@ -1,3 +1,4 @@
+{% from "_macros.html" import plate -%}
 <!doctype html>
 <html lang="en">
 <head>
@@ -18,6 +19,8 @@
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}" />
   <title>{% block title %}RepWise{% endblock %}</title>
   <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <link rel="preload" href="{{ url_for('static', filename='fonts/archivo-latin-var.woff2') }}" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-var.woff2') }}" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
   <script src="https://unpkg.com/htmx.org@1.9.12"
           integrity="sha384-ujb1lZYygJmzgSwoxRggbCHcjc0rB2XoQrxeTUQyRjrOnlCoYta87iKBWq3EsdM2"
@@ -66,20 +69,18 @@
     document.addEventListener('htmx:load', (event) => localizeTimes(event.detail.elt));
   </script>
 </head>
-<body class="min-h-screen bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100">
-  <header class="border-b border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
+<body class="min-h-screen bg-canvas font-text text-ink antialiased">
+  <header class="border-b-2 border-edge bg-surface">
     <div class="mx-auto flex max-w-md items-center justify-between px-4 py-3">
       <a href="{{ url_for('index') }}" aria-label="RepWise home"
-         class="text-xl font-bold tracking-tight">
-        Rep<span class="text-indigo-600 dark:text-indigo-400">Wise</span>
+         class="flex items-center gap-2 font-display text-xl font-black uppercase tracking-tight">
+        {{ plate("h-7 w-7 text-volt") }}
+        RepWise
       </a>
       {% if current_user.is_authenticated %}
         <form action="{{ url_for('logout') }}" method="post" class="m-0">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <button type="submit"
-                  class="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-stone-300 dark:text-stone-300 dark:hover:bg-stone-800">
-            Sign out
-          </button>
+          <button type="submit" class="btn btn-ghost">Sign out</button>
         </form>
       {% endif %}
     </div>
@@ -91,13 +92,16 @@
         <div id="flash-messages" class="mb-5 space-y-2">
           {% for category, message in messages %}
             {% set tone = {
-              'success': 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
-              'error':   'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200',
-              'pr':      'border-amber-300 bg-amber-50 font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200',
-              'info':    'border-stone-200 bg-white text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200',
-            }.get(category, 'border-stone-200 bg-white text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200') %}
-            <div role="{{ 'alert' if category == 'error' else 'status' }}"
-                 class="rounded-xl border px-4 py-3 text-sm {{ tone }}">{{ message }}</div>
+              'success': 'border-success bg-success/15',
+              'error':   'border-danger bg-danger/10',
+              'pr':      'border-volt-ink bg-pr font-semibold text-pr-ink shadow-sticker',
+              'info':    'border-line bg-surface',
+            }.get(category, 'border-line bg-surface') %}
+            <div role="{{ 'alert' if category == 'error' else 'status' }}" data-flash="{{ category }}"
+                 class="flex items-start gap-3 rounded-2xl border-2 px-4 py-3 text-sm {{ tone }}">
+              {%- if category == 'pr' %}<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5 shrink-0"><path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" /></svg>{% endif -%}
+              <span>{{ message }}</span>
+            </div>
           {% endfor %}
         </div>
       {% endif %}
@@ -116,16 +120,18 @@
        "M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"),
     ] %}
     <nav aria-label="Main"
-         class="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-stone-800 dark:bg-stone-900/95">
+         class="fixed inset-x-0 bottom-0 z-20 border-t-2 border-edge bg-surface pb-[env(safe-area-inset-bottom)]">
       <ul class="mx-auto flex max-w-md">
         {% for endpoint, text, active_endpoints, icon in tabs %}
           {% set active = request.endpoint in active_endpoints %}
           <li class="flex-1">
             <a href="{{ url_for(endpoint) }}"
                {% if active %}aria-current="page"{% endif %}
-               class="flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium {{ 'text-indigo-600 dark:text-indigo-400' if active else 'text-stone-500 dark:text-stone-400' }}">
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-                   stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6">
+               class="flex h-16 flex-col items-center justify-center gap-0.5 text-xs {{ 'font-bold text-ink' if active else 'font-medium text-ink-muted' }}">
+              {# The active tab's pill is the icon's own padding and fill. #}
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+                   stroke-linecap="round" stroke-linejoin="round"
+                   class="h-7 w-14 rounded-full border-2 px-4 py-0.5 {{ 'border-volt-ink bg-volt text-volt-ink' if active else 'border-transparent' }}">
                 <path d="{{ icon }}" />
               </svg>
               {{ text }}

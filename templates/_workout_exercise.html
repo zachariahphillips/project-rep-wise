@@ -1,11 +1,13 @@
 {# One exercise card; swapped whole when a set is added or deleted. In a
    finished workout (history) only set edits and deletes are offered. #}
-{% from "_macros.html" import pr_badge %}
+{% from "_macros.html" import pattern_tag, pr_badge %}
 {% set unit = we.sets[0].unit if we.sets else current_user.unit_pref %}
-<article id="workout-exercise-{{ we.id }}"
-         class="rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
+<article id="workout-exercise-{{ we.id }}" class="card p-4">
   <div class="flex items-start justify-between gap-3">
-    <h2 class="pt-2 font-semibold">{{ we.exercise.name }}</h2>
+    <div class="min-w-0">
+      {{ pattern_tag(we.exercise.movement_pattern) }}
+      <h2 class="mt-2 break-words font-display text-xl font-black uppercase leading-tight">{{ we.exercise.name }}</h2>
+    </div>
     {% if workout.is_open %}
       {% set remove_url = url_for('workout_remove_exercise', workout_id=workout.id, we_id=we.id) %}
       <form method="post" action="{{ remove_url }}" class="m-0"
@@ -13,8 +15,7 @@
             hx-sync="#workout-exercises:queue all"
             hx-confirm="Remove {{ we.exercise.name }} and its sets?">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        <button type="submit" aria-label="Remove {{ we.exercise.name }}"
-                class="-mr-2 inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-stone-500 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800">
+        <button type="submit" aria-label="Remove {{ we.exercise.name }}" class="btn btn-ghost -mr-2 px-3">
           Remove
         </button>
       </form>
@@ -26,7 +27,7 @@
     {% set prs = workout_prs(workout).get(we.exercise_id) %}
     {% set first_card = workout.exercises | selectattr("exercise_id", "equalto", we.exercise_id) | first %}
     {% if prs and first_card.id == we.id %}
-      <p id="prs-{{ we.id }}" class="-mt-1 flex items-start gap-2 text-sm font-medium text-amber-800 dark:text-amber-300">
+      <p id="prs-{{ we.id }}" class="mt-2 flex items-start gap-2 text-sm font-semibold">
         {{ pr_badge() }}
         <span>{{ prs | map(attribute="label") | join(" · ") }}</span>
       </p>
@@ -34,21 +35,21 @@
   {% endif %}
 
   {% if we.target %}
-    <p id="target-{{ we.id }}" class="-mt-1 text-sm text-stone-500 dark:text-stone-400">
-      Target <span class="font-medium text-stone-700 dark:text-stone-200">{{ we.target }}</span>
+    <p id="target-{{ we.id }}" class="mt-2 text-sm text-ink-muted">
+      Target <span class="font-semibold text-ink">{{ we.target }}</span>
     </p>
   {% endif %}
 
   {% if workout.is_open %}
     {% set last = last_session(we.exercise) %}
-    <p id="last-time-{{ we.id }}" class="-mt-1 text-sm text-stone-500 dark:text-stone-400">
+    <p id="last-time-{{ we.id }}" class="{{ 'mt-0.5' if we.target else 'mt-2' }} text-sm text-ink-muted">
       {% if last %}
         {% set last_workout, summary = last %}
         Last time,
         <a href="{{ url_for('history_detail', workout_id=last_workout.id) }}"
-           class="font-medium text-indigo-700 underline-offset-2 hover:underline dark:text-indigo-300"><time
+           class="font-semibold text-charge underline decoration-2 underline-offset-2"><time
            datetime="{{ last_workout.started_at.isoformat() }}Z" data-local="date">{{ last_workout.started_at | day_label }}</time></a>:
-        <span class="font-medium text-stone-700 dark:text-stone-200">{{ summary }}</span>
+        <span class="font-semibold text-ink">{{ summary }}</span>
       {% else %}
         First time logging this.
       {% endif %}
@@ -57,14 +58,14 @@
 
   {% if we.sets %}
     <div aria-hidden="true"
-         class="mt-2 grid grid-cols-[2rem_1fr_1fr_3rem_2.75rem] gap-2 px-1 text-center text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+         class="mt-4 grid grid-cols-[2rem_1fr_1fr_3rem_2.75rem] gap-2 px-1 text-center font-display text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
       <span>Set</span>
       <span>{{ "+" if we.exercise.weight_is_optional }}{{ unit }}</span>
       <span>Reps</span>
       <span>Done</span>
       <span></span>
     </div>
-    <div class="mt-1 space-y-1">
+    <div class="mt-1 space-y-1.5">
       {% for s in we.sets %}
         {% set number = loop.index %}
         {% include "_set_row.html" %}
@@ -78,8 +79,7 @@
           hx-post="{{ add_url }}" hx-target="#workout-exercise-{{ we.id }}" hx-swap="outerHTML"
           hx-sync="#workout-exercises:queue all">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-      <button type="submit"
-              class="inline-flex h-11 w-full items-center justify-center rounded-xl border border-dashed border-stone-300 text-sm font-semibold text-stone-700 hover:bg-stone-50 active:scale-[0.98] dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800">
+      <button type="submit" class="btn h-11 w-full border-2 border-dashed border-edge/40 text-ink-muted hover:bg-sunk">
         + Add set
       </button>
     </form>

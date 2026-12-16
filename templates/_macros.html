@@ -47,8 +47,8 @@
 {%- endmacro %}
 
 {# A movement pattern's color tag, e.g. "Push"; colors come from PATTERN_COLORS. #}
-{% macro pattern_tag(pattern, label) %}
-  <span class="pattern-tag {{ pattern_colors[pattern] }}">{{ label }}</span>
+{% macro pattern_tag(pattern, label=none) %}
+  <span class="pattern-tag {{ pattern_colors[pattern] }}">{{ label or pattern_colors[pattern][8:] | capitalize }}</span>
 {%- endmacro %}
 
 {% macro stat(value, label) %}

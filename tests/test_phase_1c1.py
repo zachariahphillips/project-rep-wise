@@ -114,7 +114,9 @@ class TestToday:
         body = _body(alice.get("/today"))
         assert "Resume workout" in body
         assert "Start empty workout" not in body
-        assert "1 exercise · 2 sets" in body
+        stats = re.search(r'<div id="resume-stats".*?</div>', body).group(0)
+        assert re.findall(r'stat-value">(\d+)</span><span class="stat-label">(\w+)<', stats) == [
+            ("1", "exercise"), ("2", "sets")]
         assert f'href="/workouts/{workout_id}"' in body
 
     def test_old_open_workout_is_still_resumable(self, app, alice):

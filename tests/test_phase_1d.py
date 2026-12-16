@@ -17,7 +17,9 @@ import re
 import pytest
 
 import exercise_vocab
-from conftest import sign_up
+from conftest import ROOT, sign_up
+
+_SOURCE_CSS = ROOT / "assets" / "css" / "app.css"
 
 ROW_RE = re.compile(r'id="exercise-row-([a-z0-9-]+)"')
 
@@ -77,7 +79,8 @@ class TestChips:
     def test_chips_are_thumb_sized(self, alice):
         body = alice.get("/exercises").get_data(as_text=True)
         chip = re.search(r'<label class="([^"]*)">\s*<input type="checkbox" name="eq"', body)
-        assert "h-11" in chip.group(1)
+        assert chip.group(1) == "chip"
+        assert re.search(r"\.chip \{\s*@apply [^;]*\bh-11\b", _SOURCE_CSS.read_text())
 
     def test_one_form_drives_search_and_chips(self, alice):
         """Typing and tapping go through one request, with the URL kept in
@@ -101,7 +104,8 @@ class TestChips:
         # The sr-only checkbox is absolutely positioned; without a positioned
         # chip it escapes the row's clipping and widens the page anyway.
         chips = re.findall(r'<label class="([^"]*)">\s*<input type="checkbox"', body)
-        assert len(chips) == 28 and all("relative" in c.split() for c in chips)
+        assert len(chips) == 28 and all(c == "chip" for c in chips)
+        assert re.search(r"\.chip \{\s*@apply relative\b", _SOURCE_CSS.read_text())
 
     def test_works_without_javascript(self, alice):
         body = _body(alice.get("/exercises"))

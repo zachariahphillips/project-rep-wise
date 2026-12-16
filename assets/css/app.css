@@ -169,7 +169,9 @@
     @apply font-display text-xs font-extrabold uppercase tracking-widest text-ink-muted;
   }
 
-  /* A filter chip: a label wrapping a visually hidden checkbox or radio. */
+  /* A filter chip: a label wrapping a visually hidden checkbox or radio.
+     `relative` keeps that (absolute) input inside a scrolling chip row;
+     otherwise off-screen chips' inputs widen the page. */
   .chip {
     @apply relative inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-line bg-surface px-4 text-sm font-semibold text-ink has-[:checked]:border-volt-ink has-[:checked]:bg-volt has-[:checked]:text-volt-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-charge;
   }
@@ -235,6 +237,27 @@
   .pattern-arms { @apply bg-pattern-arms; }
   .pattern-conditioning { @apply bg-pattern-conditioning; }
 
+  /* Set rows: weights and reps at 20px+, the biggest numbers mid-set. */
+  .set-input {
+    @apply h-12 w-full min-w-0 rounded-xl border-2 border-line bg-sunk px-2 text-center font-display text-xl font-extrabold tabular-nums text-ink placeholder:font-semibold placeholder:text-ink-muted focus:border-charge focus:outline-none focus:ring-4 focus:ring-charge/25;
+  }
+
+  /* The Done box. A transition, not an animation, so the pop plays when a
+     set is ticked but not on sets that load already done. */
+  .set-check {
+    @apply flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl border-2 border-line text-line has-[:checked]:border-volt-ink has-[:checked]:bg-success has-[:checked]:text-success-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-charge;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+  }
+
+  .set-check svg {
+    transform: scale(0.7);
+    transition: transform 240ms cubic-bezier(0.34, 1.8, 0.64, 1);
+  }
+
+  .set-check:has(:checked) svg {
+    transform: scale(1);
+  }
+
   .knurl {
     background-image:
       repeating-linear-gradient(45deg, rgb(var(--volt-ink) / 0.22) 0 1.5px, transparent 1.5px 6px),
@@ -248,7 +271,9 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .btn {
+    .btn,
+    .set-check,
+    .set-check svg {
       transition: none;
     }
   }

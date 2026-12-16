@@ -1,56 +1,69 @@
 {% extends "base.html" %}
+{% from "_macros.html" import plate, stat %}
 
 {% block title %}Today · RepWise{% endblock %}
 
 {% block content %}
 <section>
-  <h1 class="text-2xl font-semibold tracking-tight">Hey {{ current_user.first_name }}</h1>
-  <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
+  <h1 class="break-words font-display text-display-sm font-black uppercase">Hey {{ current_user.first_name }}</h1>
+  <p class="mt-1 text-ink-muted">
     {{ "You have a workout in progress." if open_workout else "Ready when you are." }}
   </p>
 
   {% if open_workout %}
     {% set n_ex = open_workout.exercises | length %}
     {% set n_sets = open_workout.set_count %}
-    <div id="resume-workout" class="mt-6 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 dark:border-indigo-900 dark:bg-indigo-950">
-      <p class="text-sm font-medium text-indigo-700 dark:text-indigo-300">Workout in progress</p>
-      <p class="mt-1 text-sm text-indigo-900/80 dark:text-indigo-200/80">
-        Started {{ open_workout.started_at | relative_time }}
-        · {{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }}
-        · {{ n_sets }} set{{ "" if n_sets == 1 else "s" }}
+    <div id="resume-workout" class="card-volt mt-6 p-5">
+      <div class="knurl absolute inset-x-0 top-0 h-2.5"></div>
+      {{ plate("absolute -right-10 -top-10 h-40 w-40 opacity-25") }}
+      <p class="relative mt-1 flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-widest">
+        <span class="h-2.5 w-2.5 rounded-full bg-volt-ink motion-safe:animate-pulse"></span>
+        Workout in progress
       </p>
+      <div id="resume-stats" class="relative mt-4 flex gap-6">
+        {{ stat(n_ex, "exercise" if n_ex == 1 else "exercises") }}
+        {{ stat(n_sets, "set" if n_sets == 1 else "sets") }}
+      </div>
+      <p class="relative mt-3 text-sm font-semibold">Started {{ open_workout.started_at | relative_time }}</p>
       <a href="{{ url_for('workout_active', workout_id=open_workout.id) }}"
-         class="mt-4 inline-flex h-12 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98]">
+         class="btn btn-lg relative mt-5 w-full bg-volt-ink text-volt">
         Resume workout
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><path d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg>
       </a>
     </div>
   {% else %}
     <form action="{{ url_for('workout_start') }}" method="post" class="mt-6">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-      <button type="submit"
-              class="inline-flex h-14 w-full items-center justify-center rounded-2xl bg-indigo-600 px-4 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:ring-offset-2 dark:focus:ring-offset-stone-950">
-        Start empty workout
-      </button>
+      <button type="submit" class="btn btn-primary btn-lg w-full">Start empty workout</button>
     </form>
-    <p class="mt-3 text-center text-sm text-stone-500 dark:text-stone-400">
+    <p class="mt-3 text-center text-sm text-ink-muted">
       Weights are logged in {{ current_user.unit_pref }}.
     </p>
     {% if templates %}
-      <section id="start-from-template" class="mt-8">
-        <h2 class="text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Start from a template</h2>
-        <ul class="mt-3 divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
+      <section id="start-from-template" class="mt-9">
+        <h2 class="eyebrow">Start from a template</h2>
+        <ul class="card mt-3 divide-y-2 divide-line overflow-hidden">
           {% for t in templates %}
             {% set n_ex = t.exercises | length %}
+            {% set colors = t.exercises | map(attribute="exercise.movement_pattern") | map("pattern_color") | unique | list %}
             <li>
               <form action="{{ url_for('template_start', template_id=t.id) }}" method="post" class="m-0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                 <button type="submit"
-                        class="flex min-h-[3.5rem] w-full items-center justify-between gap-3 px-4 py-3 text-left transition active:bg-stone-100 dark:active:bg-stone-800">
-                  <span class="min-w-0">
-                    <span class="block truncate font-medium">{{ t.name }}</span>
-                    <span class="block text-sm text-stone-500 dark:text-stone-400">{{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }}</span>
+                        class="flex min-h-[3.75rem] w-full items-center justify-between gap-3 px-4 py-3 text-left transition active:bg-sunk">
+                  <span class="flex min-w-0 items-center gap-3">
+                    <span class="flex w-12 shrink-0 -space-x-1.5" aria-hidden="true">
+                      {%- for cls in colors[:4] %}<span class="pattern-dot {{ cls }}"></span>{% endfor -%}
+                    </span>
+                    <span class="min-w-0">
+                      <span class="block truncate font-semibold">{{ t.name }}</span>
+                      <span class="block text-sm text-ink-muted">{{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }}</span>
+                    </span>
                   </span>
-                  <span class="shrink-0 text-sm font-semibold text-indigo-700 dark:text-indigo-300">Start</span>
+                  <span class="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-charge">
+                    Start
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4"><path d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+                  </span>
                 </button>
               </form>
             </li>
@@ -60,26 +73,27 @@
     {% endif %}
   {% endif %}
   {% if show_plan_card %}
-    <section id="plan-card" class="mt-8 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
-      <h2 class="text-lg font-semibold">Build me a plan</h2>
-      <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">Answer six quick questions about your goals, schedule, and equipment.</p>
+    <section id="plan-card" class="card-charge mt-9 p-5">
+      {{ plate("absolute -bottom-12 -right-12 h-44 w-44 opacity-20") }}
+      <span class="badge badge-pr relative">6 questions</span>
+      <h2 class="relative mt-3 font-display text-xl font-black uppercase">Build me a plan</h2>
+      <p class="relative mt-1 text-sm">Answer six quick questions about your goals, schedule, and equipment.</p>
       <a href="{{ url_for('plan_setup') }}"
-         class="mt-4 inline-flex h-12 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98]">
+         class="btn relative mt-4 w-full border-2 border-volt-ink bg-surface text-ink shadow-sticker-sm active:translate-x-[3px] active:translate-y-[3px] active:shadow-none">
         Get started
       </a>
-      <form action="{{ url_for('plan_hide_card') }}" method="post" class="mt-2">
+      <form action="{{ url_for('plan_hide_card') }}" method="post" class="relative mt-2">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        <button type="submit" class="inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800">Not now</button>
+        <button type="submit" class="btn h-11 w-full font-text text-sm font-semibold normal-case tracking-normal">Not now</button>
       </form>
     </section>
   {% endif %}
-  <a id="templates-link" href="{{ url_for('templates_list') }}"
-     class="mt-6 inline-flex h-12 w-full items-center justify-center rounded-xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-800 transition hover:bg-stone-50 active:scale-[0.98] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800">
+  <a id="templates-link" href="{{ url_for('templates_list') }}" class="btn btn-secondary mt-6 w-full">
     Your templates
   </a>
   {% if not show_plan_card %}
     <a id="plan-link" href="{{ url_for('plan_goals') if profile else url_for('plan_setup') }}"
-       class="mt-3 inline-flex h-12 w-full items-center justify-center rounded-xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-800 transition hover:bg-stone-50 active:scale-[0.98] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800">
+       class="btn btn-secondary mt-3 w-full">
       {{ "Your goals" if profile else "Build me a plan" }}
     </a>
   {% endif %}

@@ -115,6 +115,9 @@ Bump `APP_PHASE` in `app.py` when a phase ships.
   (`btn-danger`, not `btn-{{ variant }}`): Tailwind drops any class it can't
   find in the content files.
 - Visual checks run at 390×844 in light and dark.
+- Nothing animates on page load. Feedback on a state change (like the set
+  check-off) is a CSS transition, which only runs when the state changes;
+  an animation would also run on every row that renders in that state.
 
 ## Gotchas inherited from PantryPal
 

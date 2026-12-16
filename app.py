@@ -39,7 +39,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "R1"
+APP_PHASE = "R2"
 
 # Tailwind indigo-600 and stone-50: the brand color and the light page
 # background, so the install splash matches the first painted frame.
@@ -208,6 +208,7 @@ def create_app() -> Flask:
     app.jinja_env.globals["last_session"] = _last_session
     app.jinja_env.globals["workout_prs"] = _workout_prs
     app.jinja_env.globals["pattern_colors"] = PATTERN_COLORS
+    app.jinja_env.filters["pattern_color"] = PATTERN_COLORS.get
 
     _register_routes(app)
     return app

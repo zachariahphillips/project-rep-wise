@@ -7,11 +7,8 @@
 {% block content %}
 <section>
   <div class="flex items-center justify-between gap-3">
-    <h1 class="min-w-0 truncate text-2xl font-semibold tracking-tight">{{ heading }}</h1>
-    <a href="{{ cancel_url }}"
-       class="inline-flex h-11 shrink-0 items-center rounded-xl px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800">
-      Cancel
-    </a>
+    <h1 class="min-w-0 truncate font-display text-display-sm font-black uppercase">{{ heading }}</h1>
+    <a href="{{ cancel_url }}" class="btn btn-ghost shrink-0 px-3">Cancel</a>
   </div>
 
   {% include "_exercise_filters.html" %}

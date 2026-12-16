@@ -200,7 +200,8 @@ def test_first_workout_has_no_pr_flash(app, alice):
 def test_pr_flash_is_styled_as_a_pr(app, alice):
     _log_workout(app, alice, [("goblet-squat", [(50, 10)])], days_ago=3)
     _, resp = _log_workout(app, alice, [("goblet-squat", [(55, 10)])])
-    assert re.search(r'<div role="status" class="[^"]*bg-amber-50[^"]*">New PR!', _body(resp))
+    assert re.search(r'<div role="status" data-flash="pr" class="[^"]*bg-pr[^"]*">.*?<span>New PR!',
+                     _body(resp))
 
 
 def test_history_list_counts_prs(app, alice):
