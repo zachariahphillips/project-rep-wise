@@ -23,8 +23,9 @@
   <ol class="card divide-y-2 divide-line overflow-hidden">
     {% for row in rows %}
       <li class="flex min-h-[3.5rem] items-center justify-between gap-3 px-4 py-3">
-        <span class="flex min-w-0 items-center gap-2">
-          <span class="truncate font-medium">{{ row.exercise.name }}</span>
+        <span class="flex min-w-0 items-center gap-2.5">
+          <span class="pattern-dot {{ row.exercise.movement_pattern | pattern_color }}" aria-hidden="true"></span>
+          <span class="truncate font-semibold">{{ row.exercise.name }}</span>
           {% if row.exercise.is_archived %}{{ archived_badge() }}{% endif %}
         </span>
         <span class="shrink-0 text-sm tabular-nums text-ink-muted">{{ row.target }}</span>
@@ -49,6 +50,16 @@
 {# A movement pattern's color tag, e.g. "Push"; colors come from PATTERN_COLORS. #}
 {% macro pattern_tag(pattern, label=none) %}
   <span class="pattern-tag {{ pattern_colors[pattern] }}">{{ label or pattern_colors[pattern][8:] | capitalize }}</span>
+{%- endmacro %}
+
+{# A workout or template at a glance: one dot per movement-pattern color in
+   `rows` (anything with `.exercise`), first four in order. In a list, a
+   fixed `width` lines up the names after them. #}
+{% macro pattern_dots(rows, width="") %}
+  {%- set colors = rows | map(attribute="exercise.movement_pattern") | map("pattern_color") | unique | list -%}
+  <span class="flex {{ width }} shrink-0 -space-x-1.5" aria-hidden="true">
+    {%- for cls in colors[:4] %}<span class="pattern-dot {{ cls }}"></span>{% endfor -%}
+  </span>
 {%- endmacro %}
 
 {% macro stat(value, label) %}

@@ -1,9 +1,9 @@
 {# A template's editable rows; swapped whole on move and remove. #}
-<div id="template-rows" class="mt-6 space-y-3">
+<div id="template-rows" class="mt-6 space-y-4">
   {% for row in template.exercises %}
     {% include "_template_row.html" %}
   {% else %}
-    <p class="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-5 text-center text-sm text-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">
+    <p class="rounded-2xl border-2 border-dashed border-edge/40 bg-surface px-4 py-5 text-center text-sm text-ink-muted">
       No exercises yet.
     </p>
   {% endfor %}

@@ -289,7 +289,7 @@ def test_goals_page_shows_answers_edit_links_and_disclaimer(answered):
     for slug, text in [("goal", "Build muscle"), ("experience", "New to lifting"),
                        ("days", "4 days"), ("minutes", "60 minutes"),
                        ("equipment", "Dumbbells only"), ("limitations", "Knees, Lower back")]:
-        assert f'id="answer-{slug}" class="mt-0.5 font-medium">{text}<' in body, slug
+        assert f'id="answer-{slug}" class="mt-0.5 font-semibold">{text}<' in body, slug
         assert f'href="/plan/setup/{slug}?edit=1"' in body
     assert 'id="health-disclaimer"' in body
     assert "isn&#39;t medical advice" in body or "isn't medical advice" in body

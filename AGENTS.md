@@ -67,7 +67,7 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `templates/` | Jinja. `_partial.html` files will be htmx swap targets. |
 | `assets/css/app.css` | Tailwind entry; compiled to `static/css/app.css` (committed, so rebuild after changing classes). |
 | `static/fonts/` | Self-hosted Archivo and Inter (latin woff2) with their OFL licenses. No font CDNs (test-enforced). |
-| `scripts/make_icons.py`, `static/icons/` | App icons and favicon, generated from one set of shapes in pure Python. Edit the script and rerun it; never hand-edit the PNGs (tests compare them to the generator's pixels). The manifest is the `webmanifest` route in `app.py`. |
+| `scripts/make_icons.py`, `static/icons/` | App icons and favicon (the weight plate, ink on volt), generated from one set of shapes in pure Python. Edit the script and rerun it; never hand-edit the PNGs (tests compare them to the generator's pixels). The manifest is the `webmanifest` route in `app.py`; `THEME_COLOR`, `THEME_COLOR_DARK`, and `MANIFEST_BACKGROUND_COLOR` there are hex copies of tokens (test-enforced). |
 | `pythonanywhere_wsgi.py.example` | Template for the PythonAnywhere WSGI file. Loads `.env` before its defaults (order is test-enforced). |
 | `scripts/pythonanywhere_preflight.py` | Run on the server before every Reload; exits 1 on setup mistakes. New required env vars or files belong here too. |
 | `scripts/prod_smoke.py` | Real-HTTP smoke run against local gunicorn or the live URL (`<username>` works). `tests/test_phase_2a.py` runs it against a live server, so if you change a route, form field, or flash message it relies on, update the script. |
@@ -108,9 +108,12 @@ Bump `APP_PHASE` in `app.py` when a phase ships.
 - Weights are stored **with their unit** per set; convert only for display.
 - UI uses design tokens and component classes, never raw Tailwind palette
   classes (`bg-stone-50`, `text-indigo-700`) or `dark:` variants. The lint in
-  `tests/test_phase_r1.py` fails on new ones; when you migrate a template,
-  lower its `RAW_COLOR_ALLOWLIST` count. A new component goes in
-  `@layer components`, on `/styleguide`, and in a macro if it repeats.
+  `tests/test_phase_r1.py` fails on any; its `RAW_COLOR_ALLOWLIST` is empty
+  and stays empty. A new component goes in `@layer components`, on
+  `/styleguide`, and in a macro if it repeats.
+- Colored text on a tint of the same color can miss AA (charge on
+  `bg-charge/10` does). Check new tint pairs in `TINT_PAIRS`
+  (`tests/test_phase_r3.py`).
 - Spell component classes out in full in a template or `app.py`
   (`btn-danger`, not `btn-{{ variant }}`): Tailwind drops any class it can't
   find in the content files.

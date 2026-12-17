@@ -4,21 +4,21 @@
 
 {% block content %}
 <section>
-  <a href="{{ url_for('exercises_list') }}"
-     class="-ml-2 inline-flex h-11 items-center rounded-xl px-2 text-sm font-medium text-indigo-700 dark:text-indigo-400">
-    ← All exercises
-  </a>
-  <h1 class="mt-2 text-2xl font-semibold tracking-tight">Archived exercises</h1>
-  <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">Hidden from your lists and the picker. Open one to restore it.</p>
+  <a href="{{ url_for('exercises_list') }}" class="btn btn-ghost -ml-3 px-3">‹ All exercises</a>
+  <h1 class="mt-1 font-display text-display-sm font-black uppercase">Archived exercises</h1>
+  <p class="mt-1 text-ink-muted">Hidden from your lists and the picker. Open one to restore it.</p>
 
   {% if exercises %}
-    <ul class="mt-6 divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
+    <ul class="card mt-6 divide-y-2 divide-line overflow-hidden">
       {% for exercise in exercises %}
         <li id="archived-row-{{ exercise.slug }}">
           <a href="{{ url_for('exercise_detail', slug=exercise.slug) }}"
-             class="flex min-h-[3.5rem] items-center justify-between gap-3 px-4 py-3 transition active:bg-stone-100 dark:active:bg-stone-800">
-            <span class="min-w-0 truncate font-medium">{{ exercise.name }}</span>
-            <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5 shrink-0 text-stone-400">
+             class="flex min-h-[3.5rem] items-center justify-between gap-3 px-4 py-3 transition active:bg-sunk">
+            <span class="flex min-w-0 items-center gap-2.5">
+              <span class="pattern-dot {{ exercise.movement_pattern | pattern_color }}" aria-hidden="true"></span>
+              <span class="truncate font-semibold">{{ exercise.name }}</span>
+            </span>
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5 shrink-0 text-ink-muted">
               <path fill-rule="evenodd" d="M7.2 14.8a.75.75 0 0 1 0-1.06L10.94 10 7.2 6.26a.75.75 0 1 1 1.06-1.06l4.27 4.27a.75.75 0 0 1 0 1.06L8.26 14.8a.75.75 0 0 1-1.06 0Z" clip-rule="evenodd" />
             </svg>
           </a>
@@ -26,7 +26,7 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p class="mt-6 rounded-2xl border border-dashed border-stone-300 bg-white px-5 py-8 text-center text-sm text-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">
+    <p class="mt-6 rounded-2xl border-2 border-dashed border-edge/40 bg-surface px-5 py-8 text-center text-sm text-ink-muted">
       Nothing archived.
     </p>
   {% endif %}

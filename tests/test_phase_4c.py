@@ -201,7 +201,7 @@ def test_bad_row_values_are_rejected_in_place(app, alice, built, fields, message
     body = _body(resp)
     assert resp.status_code == 200
     assert body.startswith(f'<article id="template-row-{row_id}"')
-    assert f'<p role="alert" class="col-span-4 text-sm text-red-700 dark:text-red-400">{message}</p>' in body
+    assert f'<p role="alert" class="col-span-4 px-1 text-sm font-medium text-danger">{message}</p>' in body
     typed = {"sets": "3", "rep_min": "8", "rep_max": "12", "rest": "", **fields}
     assert f'name="sets" type="text" inputmode="numeric" autocomplete="off" value="{typed["sets"]}"' in body
     assert _rows(app, built)[0] == ("goblet-squat", 0, 3, 8, 12, None), "nothing saved"

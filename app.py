@@ -39,12 +39,15 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "R2"
+APP_PHASE = "R3"
 
-# Tailwind indigo-600 and stone-50: the brand color and the light page
-# background, so the install splash matches the first painted frame.
-THEME_COLOR = "#4f46e5"
-MANIFEST_BACKGROUND_COLOR = "#fafaf9"
+# The browser bar in volt (the icon's background, from scripts/make_icons.py)
+# or, in dark mode, the dark header's surface. The splash uses the light
+# canvas so it matches the first painted frame. Hex copies of the tokens in
+# assets/css/app.css.
+THEME_COLOR = "#ff4d1f"
+THEME_COLOR_DARK = "#1d1a27"
+MANIFEST_BACKGROUND_COLOR = "#f6f3ee"
 
 # The one place a movement pattern gets its color. Full class names, so
 # Tailwind's content scan of this file keeps them in the build.
@@ -208,6 +211,7 @@ def create_app() -> Flask:
     app.jinja_env.globals["last_session"] = _last_session
     app.jinja_env.globals["workout_prs"] = _workout_prs
     app.jinja_env.globals["pattern_colors"] = PATTERN_COLORS
+    app.jinja_env.globals["theme_colors"] = (THEME_COLOR, THEME_COLOR_DARK)
     app.jinja_env.filters["pattern_color"] = PATTERN_COLORS.get
 
     _register_routes(app)

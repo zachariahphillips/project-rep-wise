@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import plate, stat %}
+{% from "_macros.html" import pattern_dots, plate, stat %}
 
 {% block title %}Today · RepWise{% endblock %}
 
@@ -45,16 +45,13 @@
         <ul class="card mt-3 divide-y-2 divide-line overflow-hidden">
           {% for t in templates %}
             {% set n_ex = t.exercises | length %}
-            {% set colors = t.exercises | map(attribute="exercise.movement_pattern") | map("pattern_color") | unique | list %}
             <li>
               <form action="{{ url_for('template_start', template_id=t.id) }}" method="post" class="m-0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                 <button type="submit"
                         class="flex min-h-[3.75rem] w-full items-center justify-between gap-3 px-4 py-3 text-left transition active:bg-sunk">
                   <span class="flex min-w-0 items-center gap-3">
-                    <span class="flex w-12 shrink-0 -space-x-1.5" aria-hidden="true">
-                      {%- for cls in colors[:4] %}<span class="pattern-dot {{ cls }}"></span>{% endfor -%}
-                    </span>
+                    {{ pattern_dots(t.exercises, "w-12") }}
                     <span class="min-w-0">
                       <span class="block truncate font-semibold">{{ t.name }}</span>
                       <span class="block text-sm text-ink-muted">{{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }}</span>

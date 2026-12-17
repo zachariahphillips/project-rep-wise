@@ -157,6 +157,8 @@ PLANNED_COMPONENTS = {
     "pattern-core", "pattern-arms", "pattern-conditioning", "knurl",
     # R2
     "set-input", "set-check",
+    # R3
+    "option", "tag", "tag-charge", "tag-danger",
 }
 
 
@@ -325,28 +327,9 @@ RAW_COLOR = re.compile(
     r"|from|via|to|shadow|accent|caret)(?:-[xytrbl])?-"
     rf"(?:(?:{PALETTE})(?:-\d{{2,3}})?|\[#[0-9a-fA-F]+\])(?:/\d+)?(?![\w-])")
 
-# Raw Tailwind palette classes still in each template. R2 and R3 migrate
-# screens onto tokens and lower these; the dict must be empty after R3. A
-# template not listed here may not use any.
-RAW_COLOR_ALLOWLIST = {
-    "_template_row.html": 23,
-    "_template_rows.html": 6,
-    "exercise_detail.html": 75,
-    "exercise_form.html": 43,
-    "exercises.html": 6,
-    "exercises_archived.html": 19,
-    "history.html": 26,
-    "history_detail.html": 22,
-    "index.html": 15,
-    "login.html": 11,
-    "plan_goals.html": 32,
-    "plan_setup.html": 52,
-    "signup.html": 19,
-    "template_detail.html": 40,
-    "template_new.html": 6,
-    "template_save.html": 8,
-    "templates.html": 26,
-}
+# Raw Tailwind palette classes still allowed per template. R2 and R3
+# migrated every screen onto tokens, so it's empty and must stay that way.
+RAW_COLOR_ALLOWLIST: dict = {}
 
 TEMPLATE_NAMES = sorted(str(p.relative_to(TEMPLATES)) for p in TEMPLATES.rglob("*.html"))
 

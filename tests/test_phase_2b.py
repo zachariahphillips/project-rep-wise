@@ -230,24 +230,45 @@ def test_any_icons_have_rounded_corners(filename):
 
 def test_maskable_mark_stays_in_the_safe_zone():
     """Android may crop a maskable icon to a centered circle of radius 40%.
-    Every pixel of the white mark must fall inside it."""
+    Every pixel of the mark must fall inside it."""
     width, _, _, rows = decode_png((ICON_DIR / "icon-maskable-512.png").read_bytes())
     center, limit = width / 2, 0.4 * width
-    indigo_r = make_icons.INDIGO[0]
+    background_r = make_icons.BACKGROUND[0]
     mark_pixels = 0
     for y, row in enumerate(rows):
         for x in range(width):
-            if row[x * 4] > indigo_r + 8:
+            if abs(row[x * 4] - background_r) > 8:
                 mark_pixels += 1
                 assert math.hypot(x + 0.5 - center, y + 0.5 - center) <= limit, (x, y)
     assert mark_pixels > 1000, "no mark drawn"
 
 
-def test_mark_is_white_on_the_theme_color(generated):
-    """Center of the handle is pure white; a background corner of the
-    full-bleed icon is the theme color the manifest declares."""
+def test_mark_is_ink_on_the_theme_color(generated):
+    """The plate's hub is pure ink; a background corner of the full-bleed
+    icon is the theme color the manifest declares."""
     from app import THEME_COLOR
     width, _, _, rows = decode_png(generated["apple-touch-icon.png"])
     mid = width // 2
-    assert tuple(rows[mid][mid * 4:mid * 4 + 3]) == make_icons.WHITE
+    hub_x = round(width * (0.5 + make_icons.HUB_RADIUS))
+    assert tuple(rows[mid][hub_x * 4:hub_x * 4 + 3]) == make_icons.MARK == make_icons.INK
     assert "#%02x%02x%02x" % tuple(rows[2][8:11]) == THEME_COLOR
+    assert make_icons.BACKGROUND == make_icons.VOLT
+
+
+def test_theme_colors_are_the_design_tokens():
+    """The hex constants copy tokens from assets/css/app.css, so the browser
+    bar and splash track the palette."""
+    from app import MANIFEST_BACKGROUND_COLOR, THEME_COLOR, THEME_COLOR_DARK
+    from test_phase_r1 import LIGHT as light, DARK as dark
+    hexed = lambda rgb: "#%02x%02x%02x" % rgb  # noqa: E731
+    assert THEME_COLOR == hexed(light["volt"])
+    assert THEME_COLOR_DARK == hexed(dark["surface"])
+    assert MANIFEST_BACKGROUND_COLOR == hexed(light["canvas"])
+    assert make_icons.INK == light["ink"] == light["volt-ink"]
+
+
+def test_dark_theme_color_meta(client):
+    from app import THEME_COLOR_DARK
+    head = _head(client.get("/login").get_data(as_text=True))
+    assert (f'<meta name="theme-color" content="{THEME_COLOR_DARK}" '
+            'media="(prefers-color-scheme: dark)" />') in head

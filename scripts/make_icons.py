@@ -1,14 +1,16 @@
 """
 Phase 2B: generate RepWise's app icons. Pure Python, no image libraries.
+Phase R3: the mark is the header's weight plate, in ink on volt.
 
-One set of shapes (a white dumbbell on indigo) is drawn into every PNG the
-manifest and iOS need, plus an SVG favicon, so the icons can't drift apart.
-Change the shapes or colors here and rerun; never hand-edit the outputs.
+One set of shapes is drawn into every PNG the manifest and iOS need, plus
+an SVG favicon, so the icons can't drift apart. Change the shapes or colors
+here and rerun; never hand-edit the outputs.
 
     python scripts/make_icons.py
 
-Shapes are rounded rectangles in a 0..1 unit square. Rasterizing is exact
-per sub-row: each of SUPERSAMPLE rows per pixel gets its covered x-spans
+Shapes live in a 0..1 unit square. The plate is concentric discs painted in
+order (ink, volt, ink, ...), which leaves rings. Rasterizing is exact per
+sub-row: each of SUPERSAMPLE rows per pixel gets its covered x-spans
 analytically, so edges are anti-aliased without sampling every point.
 """
 from __future__ import annotations
@@ -17,13 +19,14 @@ import math
 import struct
 import zlib
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from typing import Dict, List, NamedTuple, Optional, Tuple, Union
 
 ROOT = Path(__file__).resolve().parent.parent
 ICON_DIR = ROOT / "static" / "icons"
 
-INDIGO = (0x4F, 0x46, 0xE5)   # Tailwind indigo-600, the app's theme color
-WHITE = (0xFF, 0xFF, 0xFF)
+VOLT = (0xFF, 0x4D, 0x1F)   # --volt (light), the app's theme color
+INK = (0x16, 0x13, 0x1F)    # --ink / --volt-ink
+BACKGROUND, MARK = VOLT, INK
 SUPERSAMPLE = 4
 
 
@@ -41,23 +44,36 @@ class RoundRect(NamedTuple):
         inset = self.r - math.sqrt(max(self.r * self.r - d * d, 0.0)) if d else 0.0
         return self.x0 + inset, self.x1 - inset
 
-    def scaled(self, k: float) -> "RoundRect":
-        """Shrink or grow about the center of the unit square."""
-        f = lambda v: 0.5 + (v - 0.5) * k  # noqa: E731
-        return RoundRect(f(self.x0), f(self.y0), f(self.x1), f(self.y1), self.r * k)
+
+class Disc(NamedTuple):
+    """A disc centered in the unit square."""
+    r: float
+
+    def span_at(self, y: float) -> Optional[Tuple[float, float]]:
+        d = abs(y - 0.5)
+        if d > self.r:
+            return None
+        half = math.sqrt(self.r * self.r - d * d)
+        return 0.5 - half, 0.5 + half
+
+    def scaled(self, k: float) -> "Disc":
+        return Disc(self.r * k)
 
 
-def _mirror(shape: RoundRect) -> RoundRect:
-    return RoundRect(1 - shape.x1, shape.y0, 1 - shape.x0, shape.y1, shape.r)
+Shape = Union[RoundRect, Disc]
 
-
-_LEFT = [
-    RoundRect(0.240, 0.290, 0.325, 0.710, 0.030),   # inner plate
-    RoundRect(0.165, 0.365, 0.235, 0.635, 0.025),   # outer plate
-    RoundRect(0.120, 0.465, 0.170, 0.535, 0.012),   # collar
+# The plate macro in templates/_macros.html, simplified to stay legible at
+# 32px: a heavy rim, one thin ring, and a hub with the bar hole. Painted in
+# order.
+PLATE: List[Tuple[Disc, Tuple[int, int, int]]] = [
+    (Disc(0.360), MARK),
+    (Disc(0.280), BACKGROUND),   # rim
+    (Disc(0.225), MARK),
+    (Disc(0.195), BACKGROUND),   # thin ring
+    (Disc(0.115), MARK),         # hub
+    (Disc(0.050), BACKGROUND),   # bar hole
 ]
-DUMBBELL = ([RoundRect(0.300, 0.468, 0.700, 0.532, 0.010)]    # handle
-            + _LEFT + [_mirror(s) for s in _LEFT])
+HUB_RADIUS = (0.050 + 0.115) / 2   # midway through the hub's ink
 
 FULL_BLEED = RoundRect(0.0, 0.0, 1.0, 1.0, 0.0)
 ROUNDED = RoundRect(0.0, 0.0, 1.0, 1.0, 0.22)
@@ -84,7 +100,7 @@ ICONS = (
 )
 
 
-def _coverage(shapes: List[RoundRect], size: int) -> List[List[float]]:
+def _coverage(shapes: List[Shape], size: int) -> List[List[float]]:
     """Fraction of each pixel covered by the union of shapes."""
     grid = [[0.0] * size for _ in range(size)]
     weight = 1.0 / SUPERSAMPLE
@@ -111,17 +127,20 @@ def _coverage(shapes: List[RoundRect], size: int) -> List[List[float]]:
 def render(icon: Icon) -> bytes:
     """Raw RGBA rows (each prefixed with PNG filter byte 0)."""
     bg = _coverage([icon.background], icon.size)
-    mark = _coverage([s.scaled(icon.mark_scale) for s in DUMBBELL], icon.size)
+    layers = [(_coverage([disc.scaled(icon.mark_scale)], icon.size), color)
+              for disc, color in PLATE]
     out = bytearray()
     for y in range(icon.size):
         out.append(0)
         for x in range(icon.size):
-            a_bg = min(bg[y][x], 1.0)
-            # The mark sits inside the background, so it only blends color.
-            m = min(mark[y][x], 1.0)
-            rgb = [round(c_bg * (1 - m) + c_mark * m) for c_bg, c_mark in zip(INDIGO, WHITE)]
-            out.extend(rgb)
-            out.append(round(a_bg * 255))
+            # The plate sits inside the background, so it only blends color.
+            rgb = [float(c) for c in BACKGROUND]
+            for coverage, color in layers:
+                m = min(coverage[y][x], 1.0)
+                if m:
+                    rgb = [c * (1 - m) + c_layer * m for c, c_layer in zip(rgb, color)]
+            out.extend(round(c) for c in rgb)
+            out.append(round(min(bg[y][x], 1.0) * 255))
     return bytes(out)
 
 
@@ -144,10 +163,11 @@ def _svg_rect(s: RoundRect, fill: str) -> str:
 
 def favicon_svg() -> str:
     hexcolor = lambda c: "#%02x%02x%02x" % c  # noqa: E731
-    rects = [_svg_rect(ROUNDED, hexcolor(INDIGO))]
-    rects += [_svg_rect(s, hexcolor(WHITE)) for s in DUMBBELL]
+    parts = [_svg_rect(ROUNDED, hexcolor(BACKGROUND))]
+    parts += [f'<circle cx="50" cy="50" r="{disc.r * 100:g}" fill="{hexcolor(color)}"/>'
+              for disc, color in PLATE]
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
-            + "".join(rects) + "</svg>\n")
+            + "".join(parts) + "</svg>\n")
 
 
 def build() -> Dict[str, bytes]:

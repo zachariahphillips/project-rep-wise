@@ -192,7 +192,7 @@ def test_list_is_alphabetical_and_shows_exercises(app, alice, workout):
     _save(alice, workout, "Lower")
     _save(alice, workout, "Upper A")
     body = _body(alice.get("/templates"))
-    names = re.findall(r'<li id="template-\d+">.*?<p class="truncate font-semibold">(.*?)</p>', body)
+    names = re.findall(r'<li id="template-\d+">.*?<p class="min-w-0 truncate font-display[^"]*">(.*?)</p>', body)
     assert names == ["Lower", "Upper A", "upper B"]
     assert "2 exercises" in body and "Goblet Squat, Push-Up" in body
 

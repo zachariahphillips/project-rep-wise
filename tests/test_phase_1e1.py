@@ -98,7 +98,8 @@ class TestForm:
         labels = re.findall(r'<label class="([^"]*)">\s*<input type="checkbox"', body)
         assert len(labels) == 2 * len(exercise_vocab.MUSCLES) + len(exercise_vocab.EQUIPMENT) \
             + len(exercise_vocab.STRESSES)
-        assert all("relative" in c.split() for c in labels)
+        # .chip is positioned (test_phase_1d checks the CSS).
+        assert set(labels) == {"chip"}
 
     def test_form_is_novalidate(self, alice):
         """Server-side validation only, so errors render consistently."""
