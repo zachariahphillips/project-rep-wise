@@ -46,9 +46,9 @@
     {% endif %}
   {% else %}
     <div class="mt-6 rounded-2xl border-2 border-dashed border-edge/40 bg-surface px-5 py-8 text-center">
-      <p class="font-semibold">No finished workouts yet</p>
+      <p class="font-semibold">{{ "That's every session" if page > 1 else "No sessions yet" }}</p>
       <p class="mt-1 text-sm text-ink-muted">
-        {% if page > 1 %}There are no older workouts.{% else %}Finish one from <a href="{{ url_for('today') }}" class="font-semibold text-charge underline decoration-2 underline-offset-2">Today</a> and it'll show up here.{% endif %}
+        {% if page > 1 %}There's nothing older than this.{% else %}Finish a workout and it lands here. Start one from <a href="{{ url_for('today') }}" class="font-semibold text-charge underline decoration-2 underline-offset-2">Today</a>.{% endif %}
       </p>
     </div>
   {% endif %}

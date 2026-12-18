@@ -60,7 +60,7 @@ annotations`, `Optional[...]` instead of `X | None` at runtime).
 | `templates/workout.html` | Active workout screen. `workout_add.html` is the generic exercise picker for workouts and templates: pass `heading`, `cancel_url`, `filter_url` and the list context from `_exercise_list_context(workout=…/template=…)`. |
 | `templates/_workout_exercises.html`, `_workout_exercise.html`, `_set_row.html` | Swap targets for the workout screen and history detail: whole list (remove exercise), one card (add / delete set), one row (rejected edit). `workout.is_open` picks `/workouts/…` vs `/history/…` routes. All requests share `hx-sync="#workout-exercises:queue all"`. |
 | `last_session()` / `_recent_sessions()` / `_format_sets()` in `app.py` | "Last time" on open-workout cards (a Jinja global, cached per request in `g`) and recent sessions on the exercise page. "Last" means the newest finished workout by `started_at`, History's order. Reuse `_format_sets()` anywhere sets are summarized in one line. |
-| `records.py` | Pure-Python PR rules (heaviest, Epley e1RM up to 12 reps, rep PRs at that weight or heavier), compared in lb. No Flask or DB imports (test-enforced). `_pr_index()` in `app.py` feeds it every finished workout in History's order; `workout_prs(workout)` is the per-request-cached Jinja global the templates use. |
+| `records.py` | Pure-Python PR rules (heaviest, Epley e1RM up to 12 reps, rep PRs at that weight or heavier), compared in lb, plus `volume()` for the finish screen. No Flask or DB imports (test-enforced). `_pr_index()` in `app.py` feeds it every finished workout in History's order; `workout_prs(workout)` is the per-request-cached Jinja global the templates use. |
 | `templates/templates.html`, `template_detail.html`, `template_save.html` | Workout templates (`Template` / `TemplateExercise`). Saved from a History workout by `_template_rows_from()`; started by `_fill_from_template()`, which copies each row's target onto `WorkoutExercise.target_*` (never read targets back from the template). Phase 5's generator produces the same rows. `_macros.template_rows()` renders a read-only row list. |
 | `templates/template_new.html`, `_template_rows.html`, `_template_row.html` | The hand-built template editor. Each row autosaves on change (`template_row_update`, 204 on success, the row re-rendered with an error otherwise); move / remove re-render the whole `#template-rows`. Row values are validated by `_parse_template_row()` (sets 1–`TEMPLATE_SETS_MAX`, reps 1–`REPS_MAX`, rest 0–`TEMPLATE_REST_MAX`); positions stay contiguous via `_renumber()`. |
 | `templates/history.html`, `history_detail.html` | Past workouts. Times are UTC in the DB; use `<time datetime="…Z" data-local="date\|time">` and `base.html` rewrites them to local time. |
@@ -114,6 +114,12 @@ Bump `APP_PHASE` in `app.py` when a phase ships.
 - Colored text on a tint of the same color can miss AA (charge on
   `bg-charge/10` does). Check new tint pairs in `TINT_PAIRS`
   (`tests/test_phase_r3.py`).
+- Motion is CSS-only. Every `animation:` in `app.css` needs its selector in
+  the `prefers-reduced-motion` block's `animation: none` rule, and stays
+  ≤ 300 ms except the 600 ms count-up (`tests/test_phase_r4.py` checks both).
+- Voice: no "!" in templates except PR moments (test-enforced), no guilt
+  for missed days. Finish redirects to `/workouts/<id>/complete`, not a
+  flash; Today's lines are `TODAY_LINES` in `app.py`.
 - Spell component classes out in full in a template or `app.py`
   (`btn-danger`, not `btn-{{ variant }}`): Tailwind drops any class it can't
   find in the content files.

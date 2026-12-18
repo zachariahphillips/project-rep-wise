@@ -74,6 +74,21 @@ def to_lb(weight: float, unit: str) -> float:
     return weight * LB_PER_KG if unit == "kg" else weight
 
 
+def volume(sets: Iterable[LoggedSet], unit: str) -> int:
+    """Total load moved, weight × reps summed, in `unit`, to the nearest
+    whole unit. Sets without a weight (bodyweight) add nothing; for
+    rep-progressed exercises the weight is the added load."""
+    total = 0.0
+    for s in sets:
+        if not s.weight or not s.reps:
+            continue
+        if s.unit == unit:
+            total += s.weight * s.reps
+        else:
+            total += (s.weight * LB_PER_KG if unit == "lb" else s.weight / LB_PER_KG) * s.reps
+    return int(math.floor(total + 0.5))
+
+
 def epley(weight: float, reps: int) -> float:
     return weight if reps == 1 else weight * (1 + reps / 30)
 

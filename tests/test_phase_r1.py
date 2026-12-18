@@ -159,6 +159,8 @@ PLANNED_COMPONENTS = {
     "set-input", "set-check",
     # R3
     "option", "tag", "tag-charge", "tag-danger",
+    # R4
+    "count-up-group", "count-up-pad", "pr-burst", "week-plate",
 }
 
 
@@ -171,7 +173,8 @@ def test_built_css_contains_every_component():
     for name in PLANNED_COMPONENTS:
         # Its own rule, not just a leftover `.x:active`: Tailwind drops a
         # component whose full class name never appears in the content files.
-        assert re.search(rf"(?<![\w-])\.{name}(?=[,{{])", css), (
+        # A pseudo-element counts: .count-up-pad is only ever drawn ::after.
+        assert re.search(rf"(?<![\w-])\.{name}(?=[,{{]|:(?:before|after)\b)", css), (
             f".{name} missing; spell its class out in a template, then npm run build:css")
 
 

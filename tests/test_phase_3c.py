@@ -4,7 +4,7 @@ Phase 3C regression: personal records.
 `records.find_prs()` replays finished sessions oldest first and reports
 heaviest-weight, estimated-1RM (Epley, ≤12 reps), and rep PRs (more reps
 than ever at that weight or heavier). The app derives them on every request
-from History's order: a "New PR!" flash on finish, a badge in the History
+from History's order: "New PR!" on the finish screen (a flash before R4), a badge in the History
 list, a PR line on History's exercise cards, and a pill on the exercise
 page's recent sessions.
 """
@@ -182,26 +182,28 @@ def alice(client):
     return client
 
 
-def test_finish_flashes_new_prs(app, alice):
+# R4: the finish screen announces PRs; it used to be a "New PR!" flash.
+
+def test_finish_screen_lists_new_prs(app, alice):
     _log_workout(app, alice, [("goblet-squat", [(50, 10)])], days_ago=3)
     _, resp = _log_workout(app, alice, [("goblet-squat", [(55, 8)]), ("push-up", [(None, 15)])])
     body = _body(resp)
-    assert "Workout saved: 2 exercises, 2 sets." in body
-    assert "New PR! Goblet Squat: Heaviest 55 lb, Est. 1RM 70 lb." in body
-    assert "Push-Up" not in body.split("New PR!")[1].split("</div>")[0], \
-        "first push-up session has nothing to beat"
+    assert "Saved to History: 2 exercises, 2 sets." in body
+    prs = re.search(r'<section id="complete-prs".*?</section>', body).group(0)
+    assert "New PR!" in prs
+    assert "Goblet Squat</p> <p class=\"text-sm font-semibold\">Heaviest 55 lb · Est. 1RM 70 lb" in prs
+    assert "Push-Up" not in prs, "first push-up session has nothing to beat"
 
 
-def test_first_workout_has_no_pr_flash(app, alice):
+def test_first_workout_has_no_pr(app, alice):
     _, resp = _log_workout(app, alice, [("goblet-squat", [(50, 10)])])
     assert "New PR!" not in _body(resp)
 
 
-def test_pr_flash_is_styled_as_a_pr(app, alice):
+def test_pr_card_is_lime(app, alice):
     _log_workout(app, alice, [("goblet-squat", [(50, 10)])], days_ago=3)
     _, resp = _log_workout(app, alice, [("goblet-squat", [(55, 10)])])
-    assert re.search(r'<div role="status" data-flash="pr" class="[^"]*bg-pr[^"]*">.*?<span>New PR!',
-                     _body(resp))
+    assert re.search(r'<section id="complete-prs" class="[^"]*bg-pr[^"]*"', _body(resp))
 
 
 def test_history_list_counts_prs(app, alice):

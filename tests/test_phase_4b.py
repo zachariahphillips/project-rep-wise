@@ -165,7 +165,7 @@ def test_untouched_rows_are_dropped_and_touched_ones_kept(app, alice, template):
                       data={"weight": "", "reps": "", "completed": "y"})
     assert resp.status_code == 204
     resp = alice.post(f"/workouts/{workout['id']}/finish", follow_redirects=True)
-    assert "Workout saved: 1 exercise, 1 set." in _body(resp)
+    assert "Saved to History: 1 exercise, 1 set." in _body(resp)
 
 
 def test_finished_workout_keeps_its_template_and_targets(app, alice, template):

@@ -33,7 +33,7 @@ class TestSignup:
         resp = sign_up(client, "alice@example.com", "Alice Smith")
         body = _body(resp)
         assert "Hey Alice" in body
-        assert "Welcome to RepWise, Alice!" in body
+        assert "Welcome to RepWise, Alice. Let's get to work." in body
         assert _user(app, "alice@example.com") is not None
 
     def test_email_is_normalized(self, app, client):

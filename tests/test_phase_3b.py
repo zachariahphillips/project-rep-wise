@@ -269,7 +269,7 @@ def test_skipped_rows_are_dropped_on_finish(app, alice, squat_card):
     _save(alice, workout_id, ids[0], completed=True)
     _save(alice, workout_id, ids[1], reps="9")
     resp = alice.post(f"/workouts/{workout_id}/finish", follow_redirects=True)
-    assert "Workout saved: 1 exercise, 2 sets." in _body(resp)
+    assert "Saved to History: 1 exercise, 2 sets." in _body(resp)
 
 
 def test_all_skipped_discards_the_workout(app, alice, squat_card):
@@ -315,7 +315,7 @@ def test_added_set_is_dropped_unless_touched(app, alice):
     _save(alice, workout_id, _ids(app, we_id)[0], "45", "12", completed=True)
     alice.post(f"/workouts/{workout_id}/exercises/{we_id}/sets", htmx=True)
     resp = alice.post(f"/workouts/{workout_id}/finish", follow_redirects=True)
-    assert "Workout saved: 1 exercise, 1 set." in _body(resp)
+    assert "Saved to History: 1 exercise, 1 set." in _body(resp)
 
 
 # ---- the browser half and the migration ------------------------------------

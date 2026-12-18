@@ -202,8 +202,9 @@ class Smoke:
         self.check("htmx set save is 204", status == 204, f"{status} {body}")
 
         status, body, final = self.request("POST", f"/workouts/{workout_id}/finish")
-        self.check("finish lands on /today", self.path_of(final) == "/today", final)
-        self.check("finish saved the set", "Workout saved: 1 exercise, 1 set." in body, body)
+        self.check("finish lands on the complete screen",
+                   self.path_of(final) == f"/workouts/{workout_id}/complete", final)
+        self.check("finish saved the set", "Saved to History: 1 exercise, 1 set." in body, body)
 
         status, body, _ = self.request("GET", "/history")
         self.check("History shows the workout", status == 200 and "Goblet Squat" in body,

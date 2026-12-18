@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import count_up, plate %}
+
+{# Shown once a workout is finished; `done` comes from _completion(). #}
+{% block title %}Session complete · RepWise{% endblock %}
+
+{% block content %}
+<section>
+  <p class="eyebrow">
+    {% if workout.template %}{{ workout.template.name }} · {% endif %}<time datetime="{{ workout.started_at.isoformat() }}Z" data-local="date">{{ workout.started_at | day_label }}</time>
+  </p>
+  <h1 class="font-display text-display-sm font-black uppercase">Session complete</h1>
+  <p class="mt-1 text-ink-muted">
+    {%- if done.pr_count == 1 %} Nice work, that's a PR!
+    {%- elif done.pr_count %} Nice work, that's {{ done.pr_count }} PRs!
+    {%- else %} Nice work. Rest up, then come back stronger.
+    {%- endif %}
+  </p>
+
+  <div id="complete-headline" class="card-volt mt-6 p-5">
+    <div class="knurl absolute inset-x-0 top-0 h-2.5"></div>
+    {{ plate("absolute -bottom-12 -right-12 h-44 w-44 opacity-25") }}
+    {% if done.volume %}
+      <p class="relative mt-1 font-display text-xs font-extrabold uppercase tracking-widest">Total volume</p>
+      <p class="relative mt-2 flex items-baseline gap-2 font-display font-black tabular-nums">
+        <span class="text-display-lg">{{ count_up(done.volume) }}</span>
+        <span class="text-xl uppercase">{{ done.unit }}</span>
+      </p>
+    {% else %}
+      <p class="relative mt-1 font-display text-xs font-extrabold uppercase tracking-widest">Total reps</p>
+      <p class="relative mt-2 font-display font-black tabular-nums">
+        <span class="text-display-lg">{{ count_up(done.reps) }}</span>
+      </p>
+    {% endif %}
+  </div>
+
+  <dl id="complete-stats" class="mt-4 grid grid-cols-3 gap-3">
+    {% for value, singular, plural in [(done.sets, "set", "sets"),
+                                        (done.exercises, "exercise", "exercises"),
+                                        (done.minutes, "minute", "minutes")] %}
+      <div class="card flex flex-col-reverse px-3 py-4 text-center">
+        <dt class="mt-1 text-sm font-semibold text-ink-muted">{{ singular if value == 1 else plural }}</dt>
+        <dd class="font-display text-display-sm font-black tabular-nums">{{ count_up(value) }}</dd>
+      </div>
+    {% endfor %}
+  </dl>
+
+  {% if done.prs %}
+    <section id="complete-prs" class="mt-6 rounded-2xl border-2 border-volt-ink bg-pr p-5 text-pr-ink shadow-sticker"
+             aria-labelledby="complete-prs-heading">
+      <h2 id="complete-prs-heading" class="flex justify-center py-4">
+        <span class="pr-burst">
+          <span class="-rotate-3 rounded-xl border-2 border-volt-ink bg-volt-ink px-4 py-1 font-display text-display-sm font-black uppercase text-pr shadow-sticker-sm">New PR!</span>
+        </span>
+      </h2>
+      <ul class="mt-2 space-y-3">
+        {% for name, found in done.prs %}
+          <li>
+            <p class="font-display text-lg font-black uppercase leading-tight">{{ name }}</p>
+            <p class="text-sm font-semibold">{{ found | map(attribute="label") | join(" · ") }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <p id="complete-summary" class="mt-6 text-center text-sm text-ink-muted">
+    Saved to History: {{ done.exercises }} exercise{{ "" if done.exercises == 1 else "s" }}, {{ done.sets }} set{{ "" if done.sets == 1 else "s" }}.
+  </p>
+
+  <div class="mt-4 space-y-3">
+    <a id="complete-done" href="{{ url_for('today') }}" class="btn btn-primary btn-lg w-full">Done</a>
+    <a id="complete-history" href="{{ url_for('history_detail', workout_id=workout.id) }}" class="btn btn-secondary w-full">
+      See it in History
+    </a>
+  </div>
+</section>
+{% endblock %}

@@ -138,7 +138,7 @@ class TestFinish:
         _add(app, workout_id, "barbell-back-squat",
              [(135, 5, True), (135, 5, False)])
         resp = alice.post(f"/workouts/{workout_id}/finish", follow_redirects=True)
-        assert "Workout saved: 1 exercise, 2 sets." in _body(resp)
+        assert "Saved to History: 1 exercise, 2 sets." in _body(resp)
         [workout] = _workouts(app, "alice@example.com")
         assert workout.finished_at is not None
 

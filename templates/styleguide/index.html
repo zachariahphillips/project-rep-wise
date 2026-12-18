@@ -1,7 +1,7 @@
 {# Every token and component, once per mode. The reference for every phase
    from R1 on and the page for visual checks; a new component lands here
    when it lands in app.css. Development only (404 in production). #}
-{% from "_macros.html" import archived_badge, button, custom_badge, pattern_tag, plate, pr_badge, stat %}
+{% from "_macros.html" import archived_badge, button, count_up, custom_badge, pattern_tag, plate, pr_badge, stat %}
 {% set swatches = [
   ("canvas", "bg-canvas", "text-ink"),
   ("surface", "bg-surface", "text-ink"),
@@ -90,6 +90,28 @@
             {{ plate("absolute -bottom-10 -right-10 h-36 w-36 opacity-20") }}
             <p class="relative font-display text-xl font-black uppercase">.card-charge</p>
             <p class="relative mt-1 text-sm">Plans and progress.</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="eyebrow">Energy moments</h3>
+        <div class="mt-3 space-y-5">
+          <div class="card p-4">
+            <p class="font-display text-display-lg font-black tabular-nums">{{ count_up(12450) }}</p>
+            <p class="text-sm text-ink-muted">.count-up-group, .count-up-pad: counts up once, 600 ms</p>
+          </div>
+          <div class="flex justify-center rounded-2xl border-2 border-volt-ink bg-pr py-8 text-pr-ink shadow-sticker">
+            <span class="pr-burst">
+              <span class="-rotate-3 rounded-xl border-2 border-volt-ink bg-volt-ink px-4 py-1 font-display text-display-sm font-black uppercase text-pr shadow-sticker-sm">New PR!</span>
+            </span>
+          </div>
+          <div class="card flex items-center justify-between gap-2 px-4 py-3">
+            <span class="week-plate" data-count="0"></span>
+            <span class="week-plate" data-count="1"></span>
+            <span class="week-plate" data-count="0" data-today></span>
+            <span class="week-plate" data-count="2" data-today></span>
+            <span class="text-sm text-ink-muted">.week-plate: empty, lifted, today</span>
           </div>
         </div>
       </div>

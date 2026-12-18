@@ -105,7 +105,7 @@ def squat_day(app, alice):
 class TestList:
     def test_empty_state(self, alice):
         body = _body(alice.get("/history"))
-        assert "No finished workouts yet" in body
+        assert "No sessions yet" in body
         assert 'href="/today"' in body
 
     def test_shows_counts_duration_and_exercise_names(self, alice, squat_day):
@@ -153,14 +153,14 @@ class TestList:
         assert 'id="history-workout-' in alice.get(f"/history?page={page}").get_data(as_text=True)
 
     def test_past_the_end_says_so(self, alice):
-        assert "There are no older workouts." in _body(alice.get("/history?page=5"))
+        assert "There's nothing older than this." in _body(alice.get("/history?page=5"))
 
     def test_only_your_workouts(self, app, two_clients):
         a, b = two_clients
         sign_up(a, "alice@example.com", "Alice")
         sign_up(b, "bob@example.com", "Bob")
         _log_workout(app, a, [("push-up", [(None, 10)])])
-        assert "No finished workouts yet" in _body(b.get("/history"))
+        assert "No sessions yet" in _body(b.get("/history"))
 
 
 class TestDetail:
@@ -308,7 +308,7 @@ class TestDeleteWorkout:
         resp = alice.post(f"/history/{workout_id}/delete", follow_redirects=True)
         assert resp.request.path == "/history"
         body = _body(resp)
-        assert "Workout deleted." in body and "No finished workouts yet" in body
+        assert "Workout deleted." in body and "No sessions yet" in body
         with app.app_context():
             assert WorkoutExercise.query.count() == 0
             assert WorkoutSet.query.count() == 0

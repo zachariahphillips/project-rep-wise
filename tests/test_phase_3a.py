@@ -285,7 +285,7 @@ def _sessions_section(body: str) -> str:
 def test_exercise_page_empty_state(app, client):
     sign_up(client, "a@example.com", "A")
     section = _sessions_section(_body(client.get("/exercises/goblet-squat")))
-    assert "You haven't logged this yet." in section
+    assert "Not logged yet." in section
 
 
 def test_exercise_page_lists_newest_five(app, client):
@@ -297,7 +297,7 @@ def test_exercise_page_lists_newest_five(app, client):
     shown = [int(i) for i in re.findall(r'href="/history/(\d+)"', section)]
     assert shown == list(reversed(ids[1:]))
     assert "55 lb × 10" in section and "30 lb × 10" not in section
-    assert "You haven't logged this yet." not in section
+    assert "Not logged yet." not in section
 
 
 def test_exercise_page_is_private(app, two_clients):
@@ -306,7 +306,7 @@ def test_exercise_page_is_private(app, two_clients):
     sign_up(b, "b@example.com", "B")
     _log_workout(app, a, [("goblet-squat", [(45, 10)])])
     section = _sessions_section(_body(b.get("/exercises/goblet-squat")))
-    assert "You haven't logged this yet." in section and "/history/" not in section
+    assert "Not logged yet." in section and "/history/" not in section
 
 
 def test_archived_exercise_page_keeps_its_sessions(app, client):

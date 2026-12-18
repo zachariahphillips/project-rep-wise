@@ -65,7 +65,33 @@
             });
       });
     }
-    document.addEventListener('DOMContentLoaded', () => localizeTimes(document));
+    // Today's "This week" row, redone in local time: Monday first, one
+    // count per day. Mirrors _this_week() and its wording in today.html.
+    function lightWeek(root) {
+      const week = root.querySelector('#this-week');
+      if (!week) return;
+      const now = new Date();
+      const todayIndex = (now.getDay() + 6) % 7;
+      const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - todayIndex);
+      const counts = [0, 0, 0, 0, 0, 0, 0];
+      JSON.parse(week.dataset.sessions).forEach((iso) => {
+        const d = new Date(iso);
+        const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        const offset = Math.round((day - monday) / 86400000);  // round: DST days aren't 24 h
+        if (offset >= 0 && offset < 7) counts[offset] += 1;
+      });
+      week.querySelectorAll('.week-plate').forEach((plate, i) => {
+        plate.dataset.count = counts[i];
+        plate.toggleAttribute('data-today', i === todayIndex);
+      });
+      const total = counts.reduce((a, b) => a + b, 0);
+      week.querySelector('#week-total').textContent =
+        total ? `${total} session${total === 1 ? '' : 's'}` : 'Fresh week';
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      localizeTimes(document);
+      lightWeek(document);
+    });
     document.addEventListener('htmx:load', (event) => localizeTimes(event.detail.elt));
   </script>
 </head>

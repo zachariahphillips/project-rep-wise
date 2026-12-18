@@ -279,6 +279,64 @@
     transform: scale(1);
   }
 
+  /* One comma group of a number that counts up from 0, drawn with a CSS
+     counter (see `count_up` in _macros.html). --n is a registered integer
+     so the animation steps through whole numbers. With no animation (or no
+     @property support) it shows the final value. */
+  .count-up-group {
+    --n: var(--to);
+    counter-reset: n var(--n);
+    animation: count-up 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .count-up-group::after {
+    content: counter(n);
+  }
+
+  .count-up-pad::after {
+    content: counter(n, pad3);
+  }
+
+  /* Lime rays behind a PR sticker. Plays once on load; it's decoration, so
+     the final frame is the resting state. */
+  .pr-burst {
+    @apply relative isolate inline-flex items-center justify-center;
+  }
+
+  .pr-burst::before {
+    content: "";
+    position: absolute;
+    inset: -70% -35%;
+    z-index: -1;
+    background: repeating-conic-gradient(rgb(var(--volt)) 0deg 9deg, transparent 9deg 24deg);
+    -webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent 100%);
+    mask-image: radial-gradient(closest-side, #000 45%, transparent 100%);
+    animation: pr-burst 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  /* A day in Today's "This week" row: an empty plate, filled volt with an
+     ink hub once a session is logged that day. */
+  .week-plate {
+    @apply relative block h-9 w-9 rounded-full border-2 border-line bg-surface;
+  }
+
+  .week-plate::after {
+    content: "";
+    @apply absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-line;
+  }
+
+  .week-plate[data-count]:not([data-count="0"]) {
+    @apply border-volt-ink bg-volt shadow-sticker-sm;
+  }
+
+  .week-plate[data-count]:not([data-count="0"])::after {
+    @apply bg-volt-ink;
+  }
+
+  .week-plate[data-today] {
+    @apply outline outline-2 outline-offset-2 outline-charge;
+  }
+
   .knurl {
     background-image:
       repeating-linear-gradient(45deg, rgb(var(--volt-ink) / 0.22) 0 1.5px, transparent 1.5px 6px),
@@ -297,5 +355,36 @@
     .set-check svg {
       transition: none;
     }
+
+    .count-up-group,
+    .pr-burst::before {
+      animation: none;
+    }
+  }
+}
+
+/* For .count-up-group: an integer custom property animates through whole
+   numbers, and pad3 keeps groups after a comma three digits wide. */
+@property --n {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@counter-style pad3 {
+  system: extends decimal;
+  pad: 3 "0";
+}
+
+@keyframes count-up {
+  from {
+    --n: 0;
+  }
+}
+
+@keyframes pr-burst {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-40deg);
   }
 }

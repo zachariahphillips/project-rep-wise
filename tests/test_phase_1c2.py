@@ -314,7 +314,7 @@ class TestRemoveExercise:
     def test_removing_the_last_exercise_shows_empty_state(self, app, alice, workout):
         we_id, _ = _add_exercise(app, alice, workout, "barbell-back-squat")
         body = _body(alice.post(f"/workouts/{workout}/exercises/{we_id}/delete", htmx=True))
-        assert "No exercises yet" in body
+        assert "Nothing logged yet" in body
 
     def test_remove_asks_for_confirmation(self, app, alice, workout):
         _add_exercise(app, alice, workout, "barbell-back-squat")
@@ -432,4 +432,4 @@ class TestEndToEnd:
         _update(alice, workout, p1, "", "8")
         _add_exercise(app, alice, workout, "overhead-press")  # left blank
         resp = alice.post(f"/workouts/{workout}/finish", follow_redirects=True)
-        assert "Workout saved: 2 exercises, 3 sets." in _body(resp)
+        assert "Saved to History: 2 exercises, 3 sets." in _body(resp)

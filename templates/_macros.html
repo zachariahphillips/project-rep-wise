@@ -66,6 +66,20 @@
   <p class="stat"><span class="stat-value">{{ value }}</span><span class="stat-label">{{ label }}</span></p>
 {%- endmacro %}
 
+{# A whole number that counts up from 0 once, e.g. the finish screen's
+   stats. CSS draws the digits, one counter per comma group; the number
+   itself stays in the page for screen readers. #}
+{% macro count_up(value) %}
+  {%- set text = "{:,}".format(value) -%}
+  <span class="sr-only">{{ text }}</span>
+  <span aria-hidden="true" data-count-up="{{ text }}">
+    {%- for group in text.split(",") -%}
+      {%- if not loop.first %},{% endif -%}
+      <span class="count-up-group{{ ' count-up-pad' if not loop.first }}" style="--to: {{ group | int }}"></span>
+    {%- endfor -%}
+  </span>
+{%- endmacro %}
+
 {# The weight-plate motif; decorative, takes its color from `class`. #}
 {% macro plate(extra="") %}
   <svg aria-hidden="true" viewBox="0 0 100 100" class="{{ extra }}" fill="none" stroke="currentColor">

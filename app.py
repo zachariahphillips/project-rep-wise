@@ -12,7 +12,7 @@ import math
 import os
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
@@ -39,7 +39,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "R3"
+APP_PHASE = "R4"
 
 # The browser bar in volt (the icon's background, from scripts/make_icons.py)
 # or, in dark mode, the dark header's surface. The splash uses the light
@@ -474,11 +474,69 @@ def _workout_prs(workout: Workout) -> dict:
     return g.pr_index.get(workout.id, {})
 
 
-def _pr_flash(workout: Workout, prs: dict) -> str:
+def _completion(workout: Workout) -> dict:
+    """What the finish screen shows. Volume is in the user's unit; a
+    bodyweight-only session shows total reps instead."""
+    working = [s for we in workout.exercises for s in we.sets if not s.is_warmup]
+    unit = current_user.unit_pref
+    prs = _workout_prs(workout)
     names = {we.exercise_id: we.exercise.name for we in workout.exercises}
-    parts = [f"{names[exercise_id]}: {', '.join(pr.label for pr in found)}"
-             for exercise_id, found in prs.items()]
-    return "New PR! " + ". ".join(parts) + "."
+    return {
+        "volume": records.volume(
+            (records.LoggedSet(s.weight, s.unit, s.reps) for s in working), unit),
+        "unit": unit,
+        "reps": sum(s.reps or 0 for s in working),
+        "sets": workout.set_count,
+        "exercises": len(workout.exercises),
+        "minutes": int(workout.duration.total_seconds() // 60),
+        "prs": [(names[exercise_id], found) for exercise_id, found in prs.items()],
+        "pr_count": sum(len(found) for found in prs.values()),
+    }
+
+
+# Today's line under the greeting: fixed, rotated by date, no guilt.
+TODAY_LINES = (
+    "Ready when you are.",
+    "Bar's loaded.",
+    "One good set at a time.",
+    "Chalk up. Let's go.",
+    "Small plates add up.",
+    "Warm up, then get to work.",
+    "Strong is built on ordinary days.",
+    "Show up, log it, go home stronger.",
+    "Same bar, stronger you.",
+    "Lift, log, repeat.",
+)
+
+
+def _today_line(day) -> str:
+    return TODAY_LINES[day.toordinal() % len(TODAY_LINES)]
+
+
+WEEKDAY_LETTERS = ("M", "T", "W", "T", "F", "S", "S")
+
+
+def _this_week(user_id: int, now: datetime) -> dict:
+    """This week's (Monday first) finished sessions per day. Computed in
+    UTC as the no-JS fallback; base.html's script redoes it in the device's
+    timezone from `sessions`, which spans eight days so any offset fits."""
+    recent = (Workout.query
+              .filter(Workout.user_id == user_id, Workout.finished_at.isnot(None),
+                      Workout.started_at >= now - timedelta(days=8))
+              .order_by(Workout.started_at)
+              .all())
+    monday = now.date() - timedelta(days=now.weekday())
+    counts = [0] * 7
+    for w in recent:
+        offset = (w.started_at.date() - monday).days
+        if 0 <= offset < 7:
+            counts[offset] += 1
+    return {
+        "sessions": [w.started_at.isoformat() + "Z" for w in recent],
+        "days": [{"letter": WEEKDAY_LETTERS[i], "count": counts[i],
+                  "today": i == now.weekday()} for i in range(7)],
+        "total": sum(counts),
+    }
 
 
 def _visible_exercises_query(include_archived: bool = False):
@@ -892,7 +950,7 @@ def _register_routes(app: Flask) -> None:
             db.session.commit()
 
             login_user(user, remember=True)
-            flash(f"Welcome to RepWise, {user.first_name}!", "success")
+            flash(f"Welcome to RepWise, {user.first_name}. Let's get to work.", "success")
             return redirect(url_for("today"))
 
         return render_template("signup.html", form=form)
@@ -934,9 +992,12 @@ def _register_routes(app: Flask) -> None:
         profile = current_user.training_profile
         show_plan_card = (open_workout is None and profile is None
                           and current_user.plan_card_hidden_at is None)
+        now = datetime.utcnow()
         return render_template("today.html", open_workout=open_workout,
                                templates=[] if open_workout else _user_templates(),
-                               profile=profile, show_plan_card=show_plan_card)
+                               profile=profile, show_plan_card=show_plan_card,
+                               today_line=_today_line(now.date()),
+                               week=_this_week(current_user.id, now))
 
     @app.route("/workouts/start", methods=["POST"])
     @login_required
@@ -969,17 +1030,14 @@ def _register_routes(app: Flask) -> None:
             flash("Nothing was logged, so the workout was discarded.", "info")
             return redirect(url_for("today"))
         workout.finished_at = datetime.utcnow()
-        exercise_count = len(workout.exercises)
         db.session.commit()
-        flash(
-            f"Workout saved: {exercise_count} exercise{'s' if exercise_count != 1 else ''}, "
-            f"{kept} set{'s' if kept != 1 else ''}.",
-            "success",
-        )
-        prs = _pr_index(current_user.id).get(workout.id)
-        if prs:
-            flash(_pr_flash(workout, prs), "pr")
-        return redirect(url_for("today"))
+        return redirect(url_for("workout_complete", workout_id=workout.id))
+
+    @app.route("/workouts/<int:workout_id>/complete")
+    @login_required
+    def workout_complete(workout_id: int):
+        workout = _get_finished_workout_or_404(workout_id)
+        return render_template("complete.html", workout=workout, done=_completion(workout))
 
     @app.route("/workouts/<int:workout_id>/discard", methods=["POST"])
     @login_required
@@ -987,7 +1045,7 @@ def _register_routes(app: Flask) -> None:
         workout = _get_open_workout_or_404(workout_id)
         db.session.delete(workout)
         db.session.commit()
-        flash("Workout discarded.", "info")
+        flash("Workout discarded. Nothing was saved.", "info")
         return redirect(url_for("today"))
 
     @app.route("/workouts/<int:workout_id>/add")
