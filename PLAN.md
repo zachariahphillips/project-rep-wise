@@ -2,7 +2,7 @@
 
 A mobile-first workout app that **builds you a training plan from your goals**, then becomes the logbook you use on the gym floor — and adjusts the plan as you get stronger.
 
-**Current status (Phase 5C, 2026-12-20):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, 4B starts a workout from one with targets and suggested weights, and 4C builds and edits templates by hand. Phase 4 is complete. Phase 5A adds the goals questionnaire: six one-per-screen questions saved as a training profile, with an editable summary and a health disclaimer. 5B turns a profile into a plan skeleton (split, days, and movement-pattern slots with sets, reps, rest, and progression) in pure Python. Phase R1 laid the "Iron & Electric" design foundation: color tokens for light and dark, self-hosted Archivo and Inter, a component layer with macros, a dev-only `/styleguide`, and a lint that stops new raw palette classes. Phase R2 moved the app shell, Today, the workout screen, set rows, and the exercise picker onto it, with a springy check-off on each set. Phase R3 moved every other screen onto it, put movement-pattern colors on exercise and template rows, and swapped the indigo icons and theme color for the volt weight plate. Phase R4 added the energy moments: a "Session complete" screen with counted-up stats and a lime "New PR!" burst, a rotating line and this week's plates on Today, and a copy pass. The redesign is complete. Phase 5C fills the skeleton's slots with exercises you have the gear for and that spare your limitations, falling back to the closest pattern or dropping a slot with a reason, the same plan every time for the same answers. 1620 pytest tests green. Next is Phase 5D (build, save, and view the plan).
+**Current status (Phase 5C, 2026-12-20):** Skeleton plus email/password auth: signup with a lb/kg preference, login with remember-me and safe `?next=` redirects, POST-only logout, and a signed-in `/today` placeholder. Phase 1B added the exercise model, a 64-exercise library with coverage guarantees, and the `/exercises` browse/search/detail screens with a bottom tab bar. Phase 1C1 added workouts: start / resume / finish / discard from Today, with the finish rules enforced server-side. Phase 1C2 made the workout screen usable: pick exercises, then log, edit, and delete sets inline. Phase 1C3 added History: past workouts in local time, with after-the-fact edits and deletes. Phase 1D added equipment ("what I have") and main-muscle filter chips to the exercise list and picker. Phase 1E1 added custom exercises you can create, including straight from the workout picker, 1E2 lets you edit them, and 1E3 deletes unused ones or archives ones with history. Phase 1 is complete. Phase 2A made the repo deploy-ready: the PythonAnywhere WSGI template, the preflight and smoke-test scripts, and the README runbook. Phase 2B made it installable: a web manifest, generated app icons, and iOS home-screen tags. Going live (2C, 2D) is parked in favor of features. Phase 3A shows "Last time" on each exercise card in a workout and recent sessions on the exercise page. Phase 3B pre-fills new rows with last time's numbers, greyed out until you touch the row. Phase 3C detects PRs (heaviest, estimated 1RM, reps) when you finish, with a "New PR!" flash and badges in History and on the exercise page. Phase 3 is complete. Phase 4A saves a finished workout as a named template, listed on a Templates screen, 4B starts a workout from one with targets and suggested weights, and 4C builds and edits templates by hand. Phase 4 is complete. Phase 5A adds the goals questionnaire: six one-per-screen questions saved as a training profile, with an editable summary and a health disclaimer. 5B turns a profile into a plan skeleton (split, days, and movement-pattern slots with sets, reps, rest, and progression) in pure Python. Phase R1 laid the "Iron & Electric" design foundation: color tokens for light and dark, self-hosted Archivo and Inter, a component layer with macros, a dev-only `/styleguide`, and a lint that stops new raw palette classes. Phase R2 moved the app shell, Today, the workout screen, set rows, and the exercise picker onto it, with a springy check-off on each set. Phase R3 moved every other screen onto it, put movement-pattern colors on exercise and template rows, and swapped the indigo icons and theme color for the volt weight plate. Phase R4 added the energy moments: a "Session complete" screen with counted-up stats and a lime "New PR!" burst, a rotating line and this week's plates on Today, and a copy pass. The redesign is complete. Phase 5C fills the skeleton's slots with exercises you have the gear for and that spare your limitations, falling back to the closest pattern or dropping a slot with a reason, the same plan every time for the same answers. 1620 pytest tests green. Next is Phase 5D1 (plan models and saving), then 5D2 (the plan screen) and 5D3 (rebuild and Today).
 
 ---
 
@@ -364,11 +364,11 @@ Shipped:
 
 **End state:** repeatable routines without retyping.
 
-### Phase 5 — Plan builder v1 (the headline feature, split into six sittings)
+### Phase 5 — Plan builder v1 (the headline feature, split into eight sittings)
 
 Two pure-Python sittings (5B, 5C) sit between the questionnaire and the screens, so the rules can be tested before any UI depends on them. A plan is stored like a template with more structure (`programs` → `program_days` → `program_slots`), and starting a session reuses 4B's fill logic.
 
-Decisions for v1 (change them before 5D if they're wrong):
+Decisions for v1 (change them before 5D1 if they're wrong):
 - **"Next up" follows the rotation, not the calendar.** Today's session is the plan day after the last one you finished, so a missed day just waits (the Phase 7 missed-day rule, for free). "Week 3 of 8" counts finished sessions ÷ days per week
 - **Plans run 8 weeks** (`programs.weeks`, stored so it can change later)
 - **One active plan per user.** Building a new one marks the old one "abandoned" after a confirm; its workouts stay in History
@@ -514,12 +514,27 @@ Shipped:
 - Known v1 limit: "arms" is one pattern, so a Pull day's arms slot can get a triceps move. The swap in 5F is the fix for a pick you don't like
 - `tests/test_phase_5c.py`: 59 cases. A sweep of all 240 answer combinations × the four equipment profiles × no limitation or each of the six (6,720 plans) checks every rule from the outside: allowed picks only, nothing twice a day, a fallback only when the pattern is exhausted, a drop only when the fallback is too, compound main lifts whenever one is free, and a reason for every fallback and drop. Plus a full gym never falls back, A/B days share an exercise only when the week needs more of a pattern than the pool has, the bodyweight + lower-back plan written out slot by slot, bad knees and bad shoulders, custom exercises, the seed, shuffled input, and one golden plan. Mutation-checked: repeats in a day, no compound preference, no fallback, no week variety, ties by first slug, no beginner cap, and unsorted input each fail
 
-##### 5D — Build and view the plan (1 sitting)
-- `Program`, `ProgramDay`, `ProgramSlot` models, plus nullable `workouts.program_day_id` through `ADDED_COLUMNS`. `inputs_snapshot` (JSON) and `rules_version` are stored on every program
-- "Build my plan" on the questionnaire summary runs 5B + 5C over your visible exercises (library plus your active custom ones) and saves the result
-- `/plan`: the week's days in order with their exercises and targets ("Goblet Squat 3 × 8–12, rest 90 s"), "Next up" highlighted, and "Week 1 of 8"
-- Rebuilding (after editing your answers) asks to confirm, then abandons the old plan
-- Today shows a "Your plan" card linking to `/plan` (replacing "Build me a plan")
+##### 5D — Build and view the plan (split into three sittings)
+5D1 saves a plan with no UI, so the conversion from the planner's dataclasses to rows is tested on its own; 5D2 adds the screen; 5D3 handles rebuilding and Today.
+
+##### 5D1 — Plan models and saving (1 sitting, no UI)
+- `Program`, `ProgramDay`, `ProgramSlot` models (see "Data model"), plus nullable `workouts.program_day_id` through `ADDED_COLUMNS`. `inputs_snapshot` (JSON: the profile's answers), `rules_version`, and `seed` are stored on every program
+- New: a `reasons` JSON column on `programs`, holding the planner's reasons as built. 5F's "Why this plan" reads them, so it explains the plan you got even after the rules change
+- `build_program(user)`: turns the saved `TrainingProfile` into a `Profile`, builds `Exercise` records from your visible exercises (library plus your active custom ones; archived are left out), runs `build_skeleton` and `fill_slots` with `plan_seed`, and saves one `ProgramDay` per day and one `ProgramSlot` per filled slot with its targets. Dropped slots get no row; their reason says why
+- One active plan per user: `build_program` marks any active one "abandoned" in the same transaction. `start_date` is the build day; `weeks` is 8; the name is the split ("Upper/Lower × 2")
+- `Program.next_day` (the day after the last finished workout from this program, else day 1) and `Program.week_number` ("finished sessions ÷ days per week", capped at `weeks`) as plain methods, ready for 5D2 and 5E
+- Tests: the saved rows match the planner's output slot for slot; rebuilding the same answers gives the same exercises; archived and other users' custom exercises never appear; the old plan is abandoned and its days and slots stay; the reasons round-trip; next day and week number from hand-made workouts
+
+##### 5D2 — The plan screen (1 sitting)
+- "Build my plan" on the questionnaire summary (`/plan/goals`) when you have no active plan: a POST that runs `build_program` and lands on `/plan`
+- `/plan`: "Week 1 of 8", then the week's days in order, each a card with its exercises and targets ("Goblet Squat · 3 × 8–12 · rest 90 s") and a movement-pattern dot per row. "Next up" is the highlighted day. A day that lost slots says so in one line ("1 slot skipped: no vertical pull fits your equipment"); the full explanation is 5F's
+- No plan yet: an empty state that links to the questionnaire, or to "Build my plan" if you've answered it
+- New components on `/styleguide` if the day card needs them; visual check in light and dark
+
+##### 5D3 — Rebuild and Today (1 sitting)
+- Rebuilding: after editing your answers, the summary offers "Rebuild my plan", which asks to confirm ("Your current plan ends here. Its workouts stay in History."), then abandons the old plan and builds a new one. Saving unchanged answers never rebuilds on its own
+- Today's plan card has three states: no answers → the existing "Build me a plan" card; answers but no plan → "Build my plan"; a plan → "Your plan" with the next-up day's name and its exercise count, linking to `/plan`. The bottom "Your goals" link stays
+- Visual check of each Today state and the confirm, in light and dark
 
 ##### 5E — Train from the plan (1 sitting)
 - "Start today's workout" on `/plan` and on Today's plan card: creates the open workout with `program_day_id` set, generalizing `_fill_from_template()` so templates and plan days share one fill path (targets copied, suggestions not logged sets, archived exercises skipped)
@@ -739,9 +754,9 @@ training_profiles                                   -- Phase 5A
   equipment_choice ("full-gym"|…|"custom"), equipment (json, resolved tags),
   limitations (json), created_at, updated_at
 
-programs                                            -- Phase 5D
+programs                                            -- Phase 5D1
   id, user_id, name, status ("active"|"finished"|"abandoned"),
-  inputs_snapshot (json), rules_version, start_date, weeks, created_at
+  inputs_snapshot (json), rules_version, seed, reasons (json), start_date, weeks, created_at
 
 program_days
   id, program_id, position, name ("Upper A")
