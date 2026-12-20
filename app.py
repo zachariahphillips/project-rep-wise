@@ -39,7 +39,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "R4"
+APP_PHASE = "5C"
 
 # The browser bar in volt (the icon's background, from scripts/make_icons.py)
 # or, in dark mode, the dark header's surface. The splash uses the light

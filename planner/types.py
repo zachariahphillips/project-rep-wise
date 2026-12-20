@@ -5,7 +5,7 @@ be edited by accident between building it and saving it.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Mapping, Tuple
+from typing import Mapping, Optional, Tuple
 
 from planner import vocab
 
@@ -82,3 +82,51 @@ class Skeleton:
     days: Tuple[Day, ...]
     reasons: Tuple[Reason, ...]
     rules_version: int
+
+
+@dataclass(frozen=True)
+class Exercise:
+    """What the filler needs to know about one exercise: a library entry or
+    a custom one. `id` is the database row, or None outside the app."""
+    slug: str
+    name: str
+    pattern: str
+    equipment: Tuple[str, ...] = ()
+    stresses: Tuple[str, ...] = ()
+    primary_muscles: Tuple[str, ...] = ()
+    difficulty: int = 1
+    is_compound: bool = False
+    id: Optional[int] = None
+
+    @classmethod
+    def from_spec(cls, spec: Mapping, id: Optional[int] = None) -> "Exercise":
+        """From an exercise_library entry or an Exercise row's values."""
+        return cls(slug=spec["slug"], name=spec["name"], pattern=spec["movement_pattern"],
+                   equipment=tuple(spec.get("equipment") or ()),
+                   stresses=tuple(spec.get("stresses") or ()),
+                   primary_muscles=tuple(spec.get("primary_muscles") or ()),
+                   difficulty=spec["difficulty"], is_compound=spec["is_compound"], id=id)
+
+
+@dataclass(frozen=True)
+class FilledSlot:
+    """A skeleton slot with its exercise. `exercise.pattern` differs from
+    `slot.pattern` when the slot fell back to the closest pattern."""
+    slot: Slot
+    exercise: Exercise
+
+
+@dataclass(frozen=True)
+class FilledDay:
+    position: int
+    name: str
+    slots: Tuple[FilledSlot, ...]
+
+
+@dataclass(frozen=True)
+class Plan:
+    split: str
+    days: Tuple[FilledDay, ...]
+    reasons: Tuple[Reason, ...]
+    rules_version: int
+    seed: int
