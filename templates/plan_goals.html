@@ -27,7 +27,16 @@
     <p class="mt-1">RepWise isn't medical advice. If you have an injury or a health condition, check with a doctor before starting a new program.</p>
   </div>
 
-  <a id="setup-again" href="{{ url_for('plan_setup') }}" class="btn btn-secondary mt-6 w-full">
+  {% if program %}
+    <a id="view-plan" href="{{ url_for('plan_view') }}" class="btn btn-primary btn-lg mt-6 w-full">View your plan</a>
+  {% else %}
+    <form id="build-plan" action="{{ url_for('plan_build') }}" method="post" class="mt-6">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-primary btn-lg w-full">Build my plan</button>
+    </form>
+  {% endif %}
+
+  <a id="setup-again" href="{{ url_for('plan_setup') }}" class="btn btn-secondary mt-3 w-full">
     Answer all six again
   </a>
 </section>

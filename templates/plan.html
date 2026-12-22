@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pattern_dots %}
+
+{% block title %}Your plan · RepWise{% endblock %}
+
+{% macro day_rows(day) %}
+  <ol class="divide-y-2 divide-line">
+    {% for slot in day.slots %}
+      <li class="flex min-h-[3.5rem] items-center gap-3 px-4 py-2.5">
+        <span class="pattern-dot {{ slot.exercise.movement_pattern | pattern_color }}" aria-hidden="true"></span>
+        <span class="min-w-0">
+          <span class="block truncate font-semibold">{{ slot.exercise.name }}</span>
+          <span class="block text-sm tabular-nums text-ink-muted">{{ slot.target }} · rest {{ slot.rest_seconds | rest }}</span>
+        </span>
+      </li>
+    {% endfor %}
+  </ol>
+{%- endmacro %}
+
+{% macro skipped_note(patterns) %}
+  {%- if patterns %}
+    <p data-skipped class="border-t-2 border-line px-4 py-3 text-sm text-ink-muted">
+      Skipped {{ patterns | length }} slot{{ "" if patterns | length == 1 else "s" }}: nothing for
+      {{ patterns | map("tag_label") | map("lower") | unique | join(" or ") }} fits your answers.
+    </p>
+  {%- endif %}
+{%- endmacro %}
+
+{% block content %}
+<section>
+  <a href="{{ url_for('today') }}" class="btn btn-ghost -ml-3 px-3">‹ Today</a>
+
+  {% if program %}
+    {% set n_days = program.days | length %}
+    <p class="eyebrow mt-1">Your plan · {{ program.name }}</p>
+    <h1 class="font-display text-display-sm font-black uppercase">Week {{ week }} of {{ program.weeks }}</h1>
+    <p class="mt-1 text-ink-muted">{{ n_days }} days a week. Finish a day and the next one is up; a missed day just waits.</p>
+
+    <ol id="plan-weeks" class="mt-4 grid grid-cols-8 gap-1.5" aria-hidden="true">
+      {% for n in range(1, program.weeks + 1) %}
+        <li class="h-2.5 rounded-full border-2 {{ 'border-volt-ink bg-volt' if n < week else ('border-volt-ink bg-charge' if n == week else 'border-line bg-sunk') }}"></li>
+      {% endfor %}
+    </ol>
+
+    <ol id="plan-days" class="mt-7 space-y-5">
+      {% for day in program.days %}
+        {% set n_ex = day.slots | length %}
+        {% if day.id == next_day.id %}
+          <li id="plan-day-{{ day.position }}" class="card-volt" aria-current="step">
+            <div class="knurl absolute inset-x-0 top-0 h-2.5"></div>
+            <div class="relative flex items-start justify-between gap-3 px-4 pb-3 pt-5">
+              <div class="min-w-0">
+                <span class="badge badge-pr">Next up</span>
+                <h2 class="mt-2 font-display text-xl font-black uppercase">{{ day.name }}</h2>
+                <p class="text-sm font-semibold">Day {{ loop.index }} · {{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }}</p>
+              </div>
+              {{ pattern_dots(day.slots) }}
+            </div>
+            <div class="relative border-t-2 border-volt-ink bg-surface text-ink">
+              {{ day_rows(day) }}
+              {{ skipped_note(skipped.get(day.name)) }}
+            </div>
+          </li>
+        {% else %}
+          <li id="plan-day-{{ day.position }}" class="card overflow-hidden">
+            <div class="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
+              <div class="min-w-0">
+                <h2 class="font-display text-xl font-black uppercase">{{ day.name }}</h2>
+                <p class="text-sm text-ink-muted">Day {{ loop.index }} · {{ n_ex }} exercise{{ "" if n_ex == 1 else "s" }}</p>
+              </div>
+              {{ pattern_dots(day.slots) }}
+            </div>
+            <div class="border-t-2 border-line">
+              {{ day_rows(day) }}
+              {{ skipped_note(skipped.get(day.name)) }}
+            </div>
+          </li>
+        {% endif %}
+      {% endfor %}
+    </ol>
+
+    <a id="plan-goals-link" href="{{ url_for('plan_goals') }}" class="btn btn-secondary mt-8 w-full">Your goals</a>
+  {% else %}
+    <h1 class="mt-1 font-display text-display-sm font-black uppercase">Your plan</h1>
+    <div id="plan-empty" class="mt-6 rounded-2xl border-2 border-dashed border-edge/40 bg-surface px-5 py-8 text-center">
+      <p class="font-semibold">No plan yet</p>
+      {% if has_answers %}
+        <p class="mt-1 text-sm text-ink-muted">Your answers are in. Build it and your week shows up here.</p>
+        <form action="{{ url_for('plan_build') }}" method="post" class="mt-5">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-primary btn-lg w-full">Build my plan</button>
+        </form>
+      {% else %}
+        <p class="mt-1 text-sm text-ink-muted">Answer six quick questions about your goals, schedule, and equipment, and RepWise builds your week.</p>
+        <a href="{{ url_for('plan_setup') }}" class="btn btn-primary btn-lg mt-5 w-full">Get started</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

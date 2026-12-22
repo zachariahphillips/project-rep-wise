@@ -25,6 +25,7 @@ from sqlalchemy.orm import selectinload
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import exercise_vocab
+import programs
 import records
 from extensions import csrf, db, login_manager
 from forms import (CUSTOM_EXERCISE_NAME_MAX, CustomExerciseForm, DaysForm, EquipmentForm,
@@ -39,7 +40,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "5D1"
+APP_PHASE = "5D2"
 
 # The browser bar in volt (the icon's background, from scripts/make_icons.py)
 # or, in dark mode, the dark header's surface. The splash uses the light
@@ -208,6 +209,7 @@ def create_app() -> Flask:
     app.jinja_env.filters["relative_time"] = _relative_time
     app.jinja_env.filters["duration"] = _format_duration
     app.jinja_env.filters["day_label"] = _day_label
+    app.jinja_env.filters["rest"] = _format_rest
     app.jinja_env.globals["difficulty_labels"] = exercise_vocab.DIFFICULTY_LABELS
     app.jinja_env.globals["last_session"] = _last_session
     app.jinja_env.globals["workout_prs"] = _workout_prs
@@ -852,6 +854,22 @@ def _template_use_count(exercise: Exercise) -> int:
     return TemplateExercise.query.filter_by(exercise_id=exercise.id).count()
 
 
+def _skipped_by_day(program) -> dict:
+    """Day name → the patterns of its dropped slots, from the stored reasons."""
+    skipped = {}
+    for reason in program.reasons:
+        if reason["code"] == "dropped":
+            skipped.setdefault(reason["facts"]["day"], []).append(reason["facts"]["pattern"])
+    return skipped
+
+
+def _format_rest(seconds: int) -> str:
+    """"90 s", or whole minutes from two minutes up: "2 min"."""
+    if seconds >= 120 and seconds % 60 == 0:
+        return f"{seconds // 60} min"
+    return f"{seconds} s"
+
+
 def _plan_use_count(exercise: Exercise) -> int:
     """Slots in any of the user's plans, abandoned ones included: their
     rows stay so past workouts keep pointing at a real plan day."""
@@ -1443,7 +1461,33 @@ def _register_routes(app: Flask) -> None:
             return redirect(url_for("plan_setup"))
         answers = _profile_answers(profile)
         rows = [(step, _step_answer_text(step, answers)) for step in SETUP_STEPS]
-        return render_template("plan_goals.html", rows=rows)
+        return render_template("plan_goals.html", rows=rows,
+                               program=programs.active_program(current_user))
+
+    @app.route("/plan")
+    @login_required
+    def plan_view():
+        program = programs.active_program(current_user)
+        if program is None:
+            return render_template("plan.html", program=None,
+                                   has_answers=current_user.training_profile is not None)
+        return render_template("plan.html", program=program, next_day=program.next_day(),
+                               week=program.week_number(), skipped=_skipped_by_day(program))
+
+    @app.route("/plan/build", methods=["POST"])
+    @login_required
+    def plan_build():
+        if current_user.training_profile is None:
+            return redirect(url_for("plan_setup"))
+        if programs.active_program(current_user) is None:
+            try:
+                program = programs.build_program(current_user)
+            except IntegrityError:
+                # A double-tapped Build: the other request's plan won.
+                db.session.rollback()
+            else:
+                flash(f"Your plan is ready. First up: {program.days[0].name}.", "success")
+        return redirect(url_for("plan_view"))
 
     @app.route("/plan/hide-card", methods=["POST"])
     @login_required
