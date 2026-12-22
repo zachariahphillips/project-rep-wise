@@ -30,8 +30,8 @@ from extensions import csrf, db, login_manager
 from forms import (CUSTOM_EXERCISE_NAME_MAX, CustomExerciseForm, DaysForm, EquipmentForm,
                    ExperienceForm, GoalForm, LimitationsForm, LoginForm, MinutesForm,
                    SignupForm, TemplateNameForm)
-from models import (Exercise, Template, TemplateExercise, TrainingProfile, User, Workout,
-                    WorkoutExercise, WorkoutSet)
+from models import (Exercise, ProgramSlot, Template, TemplateExercise, TrainingProfile, User,
+                    Workout, WorkoutExercise, WorkoutSet)
 from planner import vocab as plan_vocab
 from seed_exercises import seed_exercises
 
@@ -39,7 +39,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "5C"
+APP_PHASE = "5D1"
 
 # The browser bar in volt (the icon's background, from scripts/make_icons.py)
 # or, in dark mode, the dark header's surface. The splash uses the light
@@ -121,6 +121,7 @@ ADDED_COLUMNS = (
     ("workout_exercises", "target_rep_min", "INTEGER"),
     ("workout_exercises", "target_rep_max", "INTEGER"),
     ("users", "plan_card_hidden_at", "DATETIME"),
+    ("workouts", "program_day_id", "INTEGER"),
 )
 
 
@@ -851,6 +852,12 @@ def _template_use_count(exercise: Exercise) -> int:
     return TemplateExercise.query.filter_by(exercise_id=exercise.id).count()
 
 
+def _plan_use_count(exercise: Exercise) -> int:
+    """Slots in any of the user's plans, abandoned ones included: their
+    rows stay so past workouts keep pointing at a real plan day."""
+    return ProgramSlot.query.filter_by(exercise_id=exercise.id).count()
+
+
 # Plan setup (5A): one question per screen, in this order. `keys` are the
 # TrainingProfile columns each step answers; `layout` picks how the choices
 # render in plan_setup.html.
@@ -1549,12 +1556,14 @@ def _register_routes(app: Flask) -> None:
         if exercise.is_archived:
             abort(404)
         name = exercise.name
-        if _logged_set_count(exercise) or _template_use_count(exercise):
-            # Deleting would rip sets out of past workouts, or rows out of templates.
+        if (_logged_set_count(exercise) or _template_use_count(exercise)
+                or _plan_use_count(exercise)):
+            # Deleting would rip sets out of past workouts, or rows out of
+            # templates and plans.
             exercise.archived_at = datetime.utcnow()
             db.session.commit()
             flash(f"Archived {name}. It's hidden from your lists, "
-                  "and your past workouts and templates keep it.", "info")
+                  "and your past workouts, templates, and plans keep it.", "info")
         else:
             # Only unlogged rows remain (e.g. a blank set in an open
             # workout), which Finish would drop anyway.
@@ -1594,9 +1603,10 @@ def _register_routes(app: Flask) -> None:
         deletable = is_own and not exercise.is_archived
         logged_sets = _logged_set_count(exercise) if deletable else 0
         template_uses = _template_use_count(exercise) if deletable else 0
+        plan_uses = _plan_use_count(exercise) if deletable else 0
         return render_template(
             "exercise_detail.html", exercise=exercise, is_own=is_own,
-            logged_sets=logged_sets, template_uses=template_uses,
+            logged_sets=logged_sets, template_uses=template_uses, plan_uses=plan_uses,
             sessions=_recent_sessions(current_user.id, exercise, RECENT_SESSIONS_SHOWN))
 
     @app.route("/healthz")

@@ -114,7 +114,7 @@
   </section>
 
   {% if is_own and not exercise.is_archived %}
-    {% set in_use = logged_sets or template_uses %}
+    {% set in_use = logged_sets or template_uses or plan_uses %}
     {% set verb = "Archive" if in_use else "Delete" %}
     {% set confirm_text = verb ~ " " ~ exercise.name ~ "?" ~ ("" if in_use else " This can't be undone.") %}
     {# The name is user input inside inline JS: tojson makes it a safe JS
@@ -130,6 +130,10 @@
       {% elif template_uses %}
         <p class="mt-2 text-center text-sm text-ink-muted">
           It's in {{ template_uses }} of your templates, so it'll be archived instead of deleted: hidden from your lists, kept in your templates.
+        </p>
+      {% elif plan_uses %}
+        <p class="mt-2 text-center text-sm text-ink-muted">
+          It's in a plan you built, so it'll be archived instead of deleted: hidden from your lists, kept in that plan.
         </p>
       {% endif %}
     </form>

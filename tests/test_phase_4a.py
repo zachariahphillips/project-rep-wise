@@ -285,7 +285,7 @@ def test_exercise_in_a_template_is_archived_not_deleted(app, alice):
     assert "Archive exercise" in body
     assert "It's in 1 of your templates, so it'll be archived instead of deleted" in body
     resp = alice.post(f"/exercises/{slug}/delete", follow_redirects=True)
-    assert "your past workouts and templates keep it." in _body(resp)
+    assert "your past workouts, templates, and plans keep it." in _body(resp)
     assert _templates(app)[0][1] == [(slug, 1, 10, 10)]
 
 

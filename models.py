@@ -136,9 +136,15 @@ class Workout(db.Model):
     template_id = db.Column(
         db.Integer, db.ForeignKey("templates.id", ondelete="SET NULL"), nullable=True,
     )
+    # The plan day it was started from (5E). Plans are abandoned, never
+    # deleted, so this keeps pointing at a real day.
+    program_day_id = db.Column(
+        db.Integer, db.ForeignKey("program_days.id", ondelete="SET NULL"), nullable=True,
+    )
 
     user = db.relationship("User", backref=db.backref("workouts", lazy="dynamic"))
     template = db.relationship("Template")
+    program_day = db.relationship("ProgramDay")
     exercises = db.relationship(
         "WorkoutExercise", backref="workout",
         order_by="WorkoutExercise.position",
@@ -312,3 +318,129 @@ class TrainingProfile(db.Model):
 
     def __repr__(self) -> str:
         return f"<TrainingProfile user={self.user_id} {self.goal} {self.days_per_week}d>"
+
+
+PROGRAM_ACTIVE = "active"
+PROGRAM_FINISHED = "finished"
+PROGRAM_ABANDONED = "abandoned"
+PROGRAM_STATUSES = (PROGRAM_ACTIVE, PROGRAM_FINISHED, PROGRAM_ABANDONED)
+
+
+class Program(db.Model):
+    """A generated plan (5D1, programs.build_program). Like a template with
+    days, plus what it was built from: the answers, the rules version, the
+    seed, and the planner's reasons, so "Why this plan" explains this plan
+    even after the rules change. Never edited after building except by a
+    slot swap (5F); new answers mean a new program."""
+    __tablename__ = "programs"
+    __table_args__ = (
+        # Backstops "one active plan per user" against a double-tapped Build.
+        db.Index(
+            "uq_one_active_program_per_user", "user_id", unique=True,
+            sqlite_where=text("status = 'active'"),
+            postgresql_where=text("status = 'active'"),
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    name = db.Column(db.String(60), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default=PROGRAM_ACTIVE)
+    inputs_snapshot = db.Column(db.JSON, nullable=False)
+    rules_version = db.Column(db.Integer, nullable=False)
+    # Text: planner seeds use all 64 bits, past SQLite's signed INTEGER.
+    seed = db.Column(db.String(20), nullable=False)
+    reasons = db.Column(db.JSON, nullable=False, default=list)
+    start_date = db.Column(db.Date, nullable=False)
+    weeks = db.Column(db.Integer, nullable=False, default=8)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    user = db.relationship("User", backref=db.backref("programs", lazy="dynamic"))
+    days = db.relationship(
+        "ProgramDay", backref="program",
+        order_by="ProgramDay.position",
+        cascade="all, delete-orphan",
+    )
+
+    @property
+    def is_active(self) -> bool:
+        return self.status == PROGRAM_ACTIVE
+
+    def finished_workouts(self):
+        """Finished workouts started from this plan's days, oldest first."""
+        return (Workout.query
+                .join(ProgramDay, Workout.program_day_id == ProgramDay.id)
+                .filter(ProgramDay.program_id == self.id, Workout.finished_at.isnot(None))
+                .order_by(Workout.finished_at, Workout.id))
+
+    def next_day(self) -> "ProgramDay":
+        """The rotation, not the calendar: the day after the last one you
+        finished, wrapping around; day 1 before any. A missed day waits."""
+        last = self.finished_workouts().order_by(None).order_by(
+            Workout.finished_at.desc(), Workout.id.desc()).first()
+        if last is None:
+            return self.days[0]
+        position = next(i for i, d in enumerate(self.days) if d.id == last.program_day_id)
+        return self.days[(position + 1) % len(self.days)]
+
+    def week_number(self) -> int:
+        """Finished sessions ÷ days per week, counting from week 1, never
+        past the plan's length."""
+        done = self.finished_workouts().count()
+        return min(done // len(self.days) + 1, self.weeks)
+
+    def __repr__(self) -> str:
+        return f"<Program {self.name!r} user={self.user_id} {self.status}>"
+
+
+class ProgramDay(db.Model):
+    __tablename__ = "program_days"
+
+    id = db.Column(db.Integer, primary_key=True)
+    program_id = db.Column(
+        db.Integer, db.ForeignKey("programs.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    position = db.Column(db.Integer, nullable=False)
+    name = db.Column(db.String(30), nullable=False)
+
+    slots = db.relationship(
+        "ProgramSlot", backref="day",
+        order_by="ProgramSlot.position",
+        cascade="all, delete-orphan",
+    )
+
+
+class ProgramSlot(db.Model):
+    """One exercise of a plan day with its targets. `position` is the
+    planner's slot position, so a dropped slot leaves a gap that its
+    "dropped" reason points at."""
+    __tablename__ = "program_slots"
+
+    id = db.Column(db.Integer, primary_key=True)
+    program_day_id = db.Column(
+        db.Integer, db.ForeignKey("program_days.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    position = db.Column(db.Integer, nullable=False)
+    exercise_id = db.Column(db.Integer, db.ForeignKey("exercises.id"), nullable=False)
+    # The slot's pattern, which differs from the exercise's after a fallback.
+    movement_pattern = db.Column(db.String(32), nullable=False)
+    role = db.Column(db.String(16), nullable=False)
+    sets = db.Column(db.Integer, nullable=False)
+    rep_min = db.Column(db.Integer, nullable=False)
+    rep_max = db.Column(db.Integer, nullable=False)
+    rest_seconds = db.Column(db.Integer, nullable=False)
+    progression_model = db.Column(db.String(16), nullable=False)
+    # Phase 7 (progression) fills these; NULL until then.
+    target_weight = db.Column(db.Float, nullable=True)
+    target_unit = db.Column(db.String(2), nullable=True)
+
+    exercise = db.relationship("Exercise")
+
+    @property
+    def target(self) -> str:
+        return format_target(self.sets, self.rep_min, self.rep_max)
