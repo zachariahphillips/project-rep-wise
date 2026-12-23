@@ -27,7 +27,19 @@
     <p class="mt-1">RepWise isn't medical advice. If you have an injury or a health condition, check with a doctor before starting a new program.</p>
   </div>
 
-  {% if program %}
+  {% if program and changed %}
+    <section id="rebuild-plan" class="card mt-6 p-5">
+      <h2 class="font-display text-xl font-black uppercase">Your answers changed</h2>
+      <p class="mt-1 text-sm text-ink-muted">Your plan was built from your old answers. Rebuild it to use these.</p>
+      {% set confirm_text = "Rebuild your plan? Your current plan ends here. Its workouts stay in History." %}
+      <form action="{{ url_for('plan_rebuild') }}" method="post" class="mt-4"
+            onsubmit="return confirm({{ confirm_text | tojson | forceescape }});">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="btn btn-primary btn-lg w-full">Rebuild my plan</button>
+      </form>
+      <a id="view-plan" href="{{ url_for('plan_view') }}" class="btn btn-secondary mt-3 w-full">Keep my current plan</a>
+    </section>
+  {% elif program %}
     <a id="view-plan" href="{{ url_for('plan_view') }}" class="btn btn-primary btn-lg mt-6 w-full">View your plan</a>
   {% else %}
     <form id="build-plan" action="{{ url_for('plan_build') }}" method="post" class="mt-6">

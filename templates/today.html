@@ -51,6 +51,25 @@
       </a>
     </div>
   {% else %}
+    {% if program %}
+      {% set n_next = next_day.slots | length %}
+      <a id="plan-next-card" href="{{ url_for('plan_view') }}" class="card-charge mt-6 block p-5">
+        {{ plate("absolute -bottom-12 -right-12 h-44 w-44 opacity-20") }}
+        <p class="relative font-display text-xs font-extrabold uppercase tracking-widest">Your plan · Week {{ program.week_number() }} of {{ program.weeks }}</p>
+        <div class="relative mt-3 flex items-end justify-between gap-3">
+          <div class="min-w-0">
+            <span class="badge badge-pr">Next up</span>
+            <h2 class="mt-2 font-display text-xl font-black uppercase">{{ next_day.name }}</h2>
+            <p class="text-sm font-semibold">{{ n_next }} exercise{{ "" if n_next == 1 else "s" }}</p>
+          </div>
+          {{ pattern_dots(next_day.slots) }}
+        </div>
+        <span class="relative mt-4 flex items-center gap-1 text-sm font-bold">
+          See your plan
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4"><path d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+        </span>
+      </a>
+    {% endif %}
     <form action="{{ url_for('workout_start') }}" method="post" class="mt-6">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
       <button type="submit" class="btn btn-primary btn-lg w-full">Start empty workout</button>
@@ -101,6 +120,20 @@
       <form action="{{ url_for('plan_hide_card') }}" method="post" class="relative mt-2">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <button type="submit" class="btn h-11 w-full font-text text-sm font-semibold normal-case tracking-normal">Not now</button>
+      </form>
+    </section>
+  {% elif profile and not program and not open_workout %}
+    <section id="plan-build-card" class="card-charge mt-9 p-5">
+      {{ plate("absolute -bottom-12 -right-12 h-44 w-44 opacity-20") }}
+      <span class="badge badge-pr relative">Answers saved</span>
+      <h2 class="relative mt-3 font-display text-xl font-black uppercase">Your plan is one tap away</h2>
+      <p class="relative mt-1 text-sm">Your answers are in. Build it and your week is laid out, day by day.</p>
+      <form action="{{ url_for('plan_build') }}" method="post" class="relative mt-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit"
+                class="btn w-full border-2 border-volt-ink bg-surface text-ink shadow-sticker-sm active:translate-x-[3px] active:translate-y-[3px] active:shadow-none">
+          Build my plan
+        </button>
       </form>
     </section>
   {% endif %}

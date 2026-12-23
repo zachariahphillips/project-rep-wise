@@ -40,7 +40,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-APP_PHASE = "5D2"
+APP_PHASE = "5D3"
 
 # The browser bar in volt (the icon's background, from scripts/make_icons.py)
 # or, in dark mode, the dark header's surface. The splash uses the light
@@ -1017,10 +1017,13 @@ def _register_routes(app: Flask) -> None:
         profile = current_user.training_profile
         show_plan_card = (open_workout is None and profile is None
                           and current_user.plan_card_hidden_at is None)
+        program = programs.active_program(current_user) if profile else None
         now = datetime.utcnow()
         return render_template("today.html", open_workout=open_workout,
                                templates=[] if open_workout else _user_templates(),
                                profile=profile, show_plan_card=show_plan_card,
+                               program=program,
+                               next_day=program.next_day() if program else None,
                                today_line=_today_line(now.date()),
                                week=_this_week(current_user.id, now))
 
@@ -1425,7 +1428,12 @@ def _register_routes(app: Flask) -> None:
                 for key, value in answers.items():
                     setattr(profile, key, value)
                 db.session.commit()
-                flash("Saved.", "success")
+                program = programs.active_program(current_user)
+                if program is not None and programs.answers_changed(program, profile):
+                    flash("Saved. Your plan still uses your old answers until you rebuild it.",
+                          "success")
+                else:
+                    flash("Saved.", "success")
                 return redirect(url_for("plan_goals"))
             draft.update(answers)
             if index + 1 < len(SETUP_STEPS):
@@ -1461,8 +1469,10 @@ def _register_routes(app: Flask) -> None:
             return redirect(url_for("plan_setup"))
         answers = _profile_answers(profile)
         rows = [(step, _step_answer_text(step, answers)) for step in SETUP_STEPS]
-        return render_template("plan_goals.html", rows=rows,
-                               program=programs.active_program(current_user))
+        program = programs.active_program(current_user)
+        return render_template("plan_goals.html", rows=rows, program=program,
+                               changed=program is not None
+                               and programs.answers_changed(program, profile))
 
     @app.route("/plan")
     @login_required
@@ -1487,6 +1497,24 @@ def _register_routes(app: Flask) -> None:
                 db.session.rollback()
             else:
                 flash(f"Your plan is ready. First up: {program.days[0].name}.", "success")
+        return redirect(url_for("plan_view"))
+
+    @app.route("/plan/rebuild", methods=["POST"])
+    @login_required
+    def plan_rebuild():
+        profile = current_user.training_profile
+        if profile is None:
+            return redirect(url_for("plan_setup"))
+        current = programs.active_program(current_user)
+        if current is None or not programs.answers_changed(current, profile):
+            return redirect(url_for("plan_view"))
+        try:
+            program = programs.build_program(current_user)
+        except IntegrityError:
+            db.session.rollback()
+        else:
+            flash(f"New plan ready. First up: {program.days[0].name}. "
+                  "Your old plan's workouts stay in History.", "success")
         return redirect(url_for("plan_view"))
 
     @app.route("/plan/hide-card", methods=["POST"])

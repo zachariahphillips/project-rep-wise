@@ -51,6 +51,18 @@ def plan_for(user: User) -> Plan:
                       plan_seed(user.id, profile))
 
 
+def _comparable(answers: dict) -> dict:
+    return {key: sorted(value) if isinstance(value, list) else value
+            for key, value in answers.items() if key in ANSWER_KEYS}
+
+
+def answers_changed(program: Program, profile: TrainingProfile) -> bool:
+    """True if the saved answers differ from the ones the plan was built from.
+    List order doesn't count: the questionnaire may save the same set in a
+    different order."""
+    return _comparable(program.inputs_snapshot) != _comparable(answers_of(profile))
+
+
 def active_program(user: User) -> Optional[Program]:
     return user.programs.filter_by(status=PROGRAM_ACTIVE).first()
 

@@ -302,8 +302,3 @@ def test_template_follows_house_rules():
     assert "!" not in re.sub(r"\{[{%#].*?[}%#]\}", "", source, flags=re.S).replace("<!--", "")
     assert "dark:" not in source
     assert 'class="font-display text-display-sm font-black uppercase"' in source
-
-
-def test_phase_marker():
-    from app import APP_PHASE
-    assert APP_PHASE == "5D2"
